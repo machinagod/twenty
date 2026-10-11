@@ -51,6 +51,8 @@ import { type AgentToolLoadingStrategy } from 'src/engine/metadata-modules/ai/ai
 import { assertAgentResponseFormatHasOutputFieldsOrThrow } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/assert-agent-response-format-has-output-fields-or-throw.util';
 import { buildAgentRunCurrentDateSection } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/build-agent-run-current-date-section.util';
 import { buildStrictAgentResponseSchema } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/build-strict-agent-response-schema.util';
+import { buildStructuredOutputPrompt } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/build-structured-output-prompt.util';
+import { validateAgentStructuredOutput } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/validate-agent-structured-output.util';
 import { getCallLevelProviderOptions } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/provider-options.util';
 import { replaceUnsupportedFileParts } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/replace-unsupported-file-parts.util';
 import { STRUCTURED_OUTPUT_SYSTEM_PROMPT } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/structured-output-system-prompt.const';
@@ -368,11 +370,20 @@ export class AgentRunTurnService {
     if (isStructuredOutputExpected && isStructuredOutputInSameRequest) {
       result = await this.readSameRequestOutputOrThrow(turn);
     } else if (isStructuredOutputExpected) {
+      const strictAgentSchema = buildStrictAgentResponseSchema(agentSchema);
       const structuredResult = await generateText({
         instructions: STRUCTURED_OUTPUT_SYSTEM_PROMPT,
         model: registeredModel.model,
-        prompt: `The agent's written reply:\n\n${text}`,
-        output: buildStructuredOutput(agentSchema),
+        prompt: buildStructuredOutputPrompt({
+          executionResultsText: text,
+          schema: strictAgentSchema,
+        }),
+        output: Output.object({
+          schema: jsonSchema(strictAgentSchema, {
+            validate: (value) =>
+              validateAgentStructuredOutput(strictAgentSchema, value),
+          }),
+        }),
         abortSignal,
         providerOptions: getCallLevelProviderOptions({
           sdkPackage: registeredModel.sdkPackage,
