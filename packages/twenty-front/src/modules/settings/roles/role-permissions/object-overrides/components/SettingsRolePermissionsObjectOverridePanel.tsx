@@ -6,6 +6,7 @@ import {
   type SettingsRoleObjectPermissionKey,
 } from '@/settings/roles/role-permissions/object-overrides/constants/SettingsRoleObjectPermissionIconConfig';
 import { OBJECT_OVERRIDE_TABLE_GRID_TEMPLATE_COLUMNS } from '@/settings/roles/role-permissions/object-overrides/constants/ObjectOverrideTableGridTemplateColumns';
+import { SettingsRolePermissionsObjectLevelRecordScopingSection } from '@/settings/roles/role-permissions/object-level-permissions/record-scoping/components/SettingsRolePermissionsObjectLevelRecordScopingSection';
 import { SETTINGS_ROLE_OBJECT_PERMISSION_KEYS } from '@/settings/roles/role-permissions/object-overrides/constants/SettingsRoleObjectPermissionKeys';
 import { useRowLevelPermissionRulesInDraftRole } from '@/settings/roles/role-permissions/object-overrides/hooks/useRowLevelPermissionRulesInDraftRole';
 import { useObjectDisabledOperations } from '@/settings/roles/role-permissions/object-overrides/hooks/useObjectDisabledOperations';
@@ -25,9 +26,9 @@ import { useLingui } from '@lingui/react/macro';
 import { isNonEmptyString } from '@sniptt/guards';
 import { SettingsPath } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
-import { IconChevronRight, IconPlus, IconTrash } from 'twenty-ui/icon';
+import { IconChevronRight, IconTrash } from 'twenty-ui/icon';
 import { LightIconButton } from 'twenty-ui/components/input';
-import { Button, Checkbox } from 'twenty-ui/primitives/input';
+import { Checkbox } from 'twenty-ui/primitives/input';
 import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
 import { themeCssVariables, useTheme } from 'twenty-ui/theme';
 import { useNavigateSettings } from '~/hooks/useNavigateSettings';
@@ -48,13 +49,6 @@ const StyledHeaderRow = styled.div`
 const StyledActionLabel = styled.span`
   color: ${themeCssVariables.font.color.primary};
   flex-shrink: 0;
-`;
-
-const StyledFooter = styled.div`
-  display: flex;
-  gap: ${themeCssVariables.spacing[2]};
-  justify-content: flex-end;
-  padding: ${themeCssVariables.spacing[2]} 0 ${themeCssVariables.spacing[1]};
 `;
 
 type SettingsRolePermissionsObjectOverridePanelProps = {
@@ -80,8 +74,7 @@ export const SettingsRolePermissionsObjectOverridePanel = ({
   const { removeObjectOverride, setObjectOperations } =
     useSettingsRoleObjectOverrides(roleId);
 
-  const { createRule, setRuleOperations } =
-    useRowLevelPermissionRulesInDraftRole(roleId);
+  const { setRuleOperations } = useRowLevelPermissionRulesInDraftRole(roleId);
 
   const { getRuleLabel } = useRowLevelPermissionRuleLabel(objectMetadataItem);
 
@@ -277,18 +270,10 @@ export const SettingsRolePermissionsObjectOverridePanel = ({
           </TableRow>
         );
       })}
-      {isEditable && (
-        <StyledFooter>
-          <Button
-            size="sm"
-            variant="outline"
-            startIcon={<IconPlus />}
-            onClick={() => openRulePage(createRule(objectMetadataItem.id))}
-          >
-            {t`New rule`}
-          </Button>
-        </StyledFooter>
-      )}
+      <SettingsRolePermissionsObjectLevelRecordScopingSection
+        objectMetadataItem={objectMetadataItem}
+        roleId={roleId}
+      />
     </StyledPanel>
   );
 };
