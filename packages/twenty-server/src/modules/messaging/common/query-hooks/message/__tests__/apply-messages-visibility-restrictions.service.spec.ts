@@ -7,11 +7,9 @@ import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/wo
 import { type MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
 import { type WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
 import { ApplyMessagesVisibilityRestrictionsService } from 'src/modules/messaging/common/query-hooks/message/apply-messages-visibility-restrictions.service';
-import { type MessageMailboxAdminService } from 'src/modules/messaging/common/services/message-mailbox-admin.service';
 
 describe('ApplyMessagesVisibilityRestrictionsService', () => {
   let executeInWorkspaceContext: jest.Mock;
-  let isAdmin: jest.Mock;
   let service: ApplyMessagesVisibilityRestrictionsService;
 
   const buildMessage = (): ObjectRecord =>
@@ -21,12 +19,11 @@ describe('ApplyMessagesVisibilityRestrictionsService', () => {
       text: 'Corpo da mensagem',
     }) as ObjectRecord;
 
-  const userAuthContext = (userWorkspaceId: string) =>
-    ({
-      type: 'user',
-      workspace: { id: 'workspace-1' },
-      userWorkspaceId,
-    }) as unknown as WorkspaceAuthContext;
+  const userAuthContext = {
+    type: 'user',
+    workspace: { id: 'workspace-1' },
+    userWorkspaceId: 'uw-rep',
+  } as unknown as WorkspaceAuthContext;
 
   const apiKeyAuthContext = {
     type: 'apiKey',
@@ -35,36 +32,34 @@ describe('ApplyMessagesVisibilityRestrictionsService', () => {
 
   beforeEach(() => {
     executeInWorkspaceContext = jest.fn().mockResolvedValue([]);
-    isAdmin = jest.fn();
     service = new ApplyMessagesVisibilityRestrictionsService(
       { executeInWorkspaceContext } as unknown as WorkspaceOrmManager,
       {} as CommonRecordVisibilityService,
       {} as Repository<MessageChannelEntity>,
-      { isAdmin } as unknown as MessageMailboxAdminService,
     );
   });
 
-  it('should leave messages untouched for an admin', async () => {
-    isAdmin.mockResolvedValue(true);
+  // Members read messages through their individual role (upstream channel
+  // visibility) and the fork's mailbox rule at the ORM chokepoint, so the
+  // post-query masking leaves their records alone.
+  it('should leave messages untouched for a workspace member', async () => {
     const records = [buildMessage()];
 
     await service.applyVisibilityRestrictions({
       records,
-      authContext: userAuthContext('uw-admin'),
+      authContext: userAuthContext,
     });
 
     expect(records).toEqual([buildMessage()]);
-    expect(isAdmin).toHaveBeenCalledWith('workspace-1', 'uw-admin');
     expect(executeInWorkspaceContext).not.toHaveBeenCalled();
   });
 
-  it('should mask messages from mailboxes a non-admin cannot see', async () => {
-    isAdmin.mockResolvedValue(false);
+  it('should mask messages from mailboxes a caller without a user cannot see', async () => {
     const records = [buildMessage()];
 
     await service.applyVisibilityRestrictions({
       records,
-      authContext: userAuthContext('uw-rep'),
+      authContext: apiKeyAuthContext,
     });
 
     expect(executeInWorkspaceContext).toHaveBeenCalled();
@@ -76,23 +71,12 @@ describe('ApplyMessagesVisibilityRestrictionsService', () => {
     );
   });
 
-  it('should not look up an admin role for a caller without a user', async () => {
-    await service.applyVisibilityRestrictions({
-      records: [buildMessage()],
-      authContext: apiKeyAuthContext,
-    });
-
-    expect(isAdmin).not.toHaveBeenCalled();
-    expect(executeInWorkspaceContext).toHaveBeenCalled();
-  });
-
   it('should skip records that select no restricted field', async () => {
     await service.applyVisibilityRestrictions({
       records: [{ id: 'message-1' } as ObjectRecord],
-      authContext: userAuthContext('uw-rep'),
+      authContext: apiKeyAuthContext,
     });
 
-    expect(isAdmin).not.toHaveBeenCalled();
     expect(executeInWorkspaceContext).not.toHaveBeenCalled();
   });
 });

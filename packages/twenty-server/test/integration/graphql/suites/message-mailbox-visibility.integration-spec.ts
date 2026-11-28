@@ -6,6 +6,7 @@ import { makeGraphqlApiRequest } from 'test/integration/graphql/utils/make-graph
 import { search } from 'test/integration/graphql/utils/search.util';
 import { findOneRoleByLabel } from 'test/integration/metadata/suites/role/utils/find-one-role-by-label.util';
 import { updateWorkspaceMemberRole } from 'test/integration/metadata/suites/role/utils/update-workspace-member-role.util';
+import { syncChannelVisibilityRules } from 'test/integration/permissions/channel-visibility/utils/sync-channel-visibility-rules.util';
 
 import { SEED_APPLE_WORKSPACE_ID } from 'src/engine/workspace-manager/dev-seeder/core/constants/seeder-workspaces.constant';
 import { WORKSPACE_MEMBER_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/data/constants/workspace-member-data-seeds.constant';
@@ -167,6 +168,10 @@ describe('messages are only visible from own or shared mailboxes', () => {
       },
       expectToFail: false,
     });
+
+    // The rows above are inserted directly, so the channel visibility rules
+    // and record access groups upstream keeps per member are built here.
+    await syncChannelVisibilityRules();
   });
 
   afterAll(async () => {
@@ -215,6 +220,8 @@ describe('messages are only visible from own or shared mailboxes', () => {
       `DELETE FROM ${schema}.person WHERE id = $1`,
       [personId],
     );
+
+    await syncChannelVisibilityRules();
   });
 
   const listMessages = (token: string) =>
@@ -398,7 +405,24 @@ describe('messages are only visible from own or shared mailboxes', () => {
   });
 
   describe('as an admin', () => {
-    it('should see every mailbox in full', async () => {
+    // Admins skip the fork's mailbox rule, so they list every mailbox. Since
+    // v2.6x upstream channel visibility reads each member's messages through
+    // an individual role, admins included: another member's mailbox shows what
+    // its own visibility allows (METADATA hides subject and body, SUBJECT the
+    // body).
+    const expectedContent: Record<
+      Mailbox,
+      (mailbox: Mailbox) => { subject: string; text: string }
+    > = {
+      jony: () => ({ subject: RESTRICTED, text: RESTRICTED }),
+      phil: (mailbox) => ({ subject: subjectOf(mailbox), text: RESTRICTED }),
+      shared: (mailbox) => ({
+        subject: subjectOf(mailbox),
+        text: textOf(mailbox),
+      }),
+    };
+
+    it('should see every mailbox, each as its visibility allows', async () => {
       const response = await listMessages(APPLE_JANE_ADMIN_ACCESS_TOKEN);
       const nodes = response.body.data.messages.edges.map(
         (edge: { node: unknown }) => edge.node,
@@ -410,8 +434,9 @@ describe('messages are only visible from own or shared mailboxes', () => {
           (candidate: { id: string }) => candidate.id === ids[mailbox].message,
         );
 
-        expect(node.subject).toBe(subjectOf(mailbox));
-        expect(node.text).toBe(textOf(mailbox));
+        expect({ subject: node.subject, text: node.text }).toEqual(
+          expectedContent[mailbox](mailbox),
+        );
       }
 
       const threads = await listThreads(APPLE_JANE_ADMIN_ACCESS_TOKEN);
@@ -423,6 +448,7 @@ describe('messages are only visible from own or shared mailboxes', () => {
         timelineResponse.body.data.getTimelineThreadsFromPersonId
           .timelineThreads;
 
+      // Upstream's timeline still shows admins every subject.
       expect(timelineThreads).toHaveLength(3);
       expect(
         timelineThreads
