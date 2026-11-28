@@ -18,7 +18,9 @@ Find the latest stable (non-prerelease) tag:
 
 ## The custom surface (what makes this fork the fork)
 
-As of the 2026-11-13 sync (release tag **`twenty/v2.57.1`** @ `f7fed3afdc`):
+As of the 2026-11-28 sync (release tag **`twenty/v2.65.0`** @ `3e8fd895ef`). The
+v2.57.1 sync branch (fork PR #27) was never reset onto `main` nor deployed, so prod
+still runs the v2.45 line and the first deploy of this sync crosses v2.46-v2.65:
 
 | Theme | Commits | Notes |
 |-------|---------|-------|
@@ -75,6 +77,38 @@ same hook 18 times with no compilable state in between. The net diff
 The two AI structured-output fixes moved from the deleted
 `agent-async-executor.service.ts` to `AgentRunTurnService.completeTurn`
 (upstream #28076, one turn engine).
+
+At the 2026-11-28 (v2.65.0) sync the 32 v2.57.1 commits were replayed onto the
+tag (rebuilt from `twenty/v2.57.1..origin/chore/sync-twenty-v2.57.1`). Upstream
+changes that touched the custom surface:
+- **Several roles per user.** `userWorkspaceRoleMap` became `Record<string,
+  string[]>`. Record scoping combines roles per operation through the AGPL
+  `rolesPermissions` cache (see `RECORD_SCOPING.md`, "Users with several roles");
+  mailbox admins are users with any admin role. `SqlCondition` became
+  `SQLCondition`.
+- **Upstream channel visibility** (`permissions/channel-visibility/`, v2.6x):
+  every member reads messages through an individual role whose row-level rules
+  follow each mailbox's visibility, and the 2.64 upgrade revokes role-wide access
+  to the channel objects. The fork's admin bypass in the `message` masking
+  handler became unreachable and was dropped (upstream's file is back as-is);
+  admins now see another member's private content masked like upstream. The
+  fork's row rule still hides other members' private mailboxes from non-admins,
+  so upstream's `channel-visibility-rules` and `google/messaging/channel-visibility`
+  integration specs (7 cases expecting masked rows to be listed) fail on the fork
+  by design. Integration tests that insert mailboxes directly must call
+  `syncChannelVisibilityRules()` (rules and record access groups are precomputed).
+- **Settings > Roles** was rebuilt around object overrides: the object-level
+  form is gone, upstream's Enterprise rule page lives in `rule-page/`, and the
+  record-scoping section is mounted at the bottom of
+  `SettingsRolePermissionsObjectOverridePanel` in place of its "New rule" button.
+  The v2.57 `knip.json` ignore of `record-level-permissions/` was dropped (the
+  folder no longer exists).
+- Timeline threads gained a channel filter (`messageChannelIds`); the mailbox
+  restriction is applied next to it. The migration runner gained enum-option
+  changes, run after the fork's `statement_timeout`. The AI structured-output
+  retry keeps upstream's stop handling (a stopped run spends no retry).
+- **Sentry profiler** is now loaded only when Sentry is enabled and never on Bun
+  (fork commit); see "Running on Bun" below.
 
 **History note (2026-07-15):** the 2026-06-24 v2.14.0 sync was landed as a **merge**
 (`merge: roll fork main back to stable release twenty/v2.14.0`), not the clean
@@ -332,8 +366,15 @@ half-migrated DB, and the upgrade resumes where it stopped on the next attempt
   `packages/twenty-server/dist/packages/twenty-server/tsconfig.tsbuildinfo` and rerun.
   Also rebuild `twenty-emails` if typecheck reports missing `renderEmail` exports.
 - **Node major bumps with upstream.** v2.57 requires Node `^26.5.1` (`.nvmrc`
-  26.12.1); `yarn install` refuses anything else. Homebrew's `node@26` is just
-  `node`, so `brew upgrade node` was used at the 2026-11-13 sync.
+  26.12.1, 26.13.1 at v2.65); `yarn install` refuses anything else. Homebrew's
+  `node@26` is just `node`, so `brew upgrade node` was used at the 2026-11-13 sync.
+- **Running on Bun (not used in prod).** Since the v2.65 sync the server and
+  worker run on Bun 1.4.5 with no shim: `bun --conditions=module-sync
+  dist/main.js` (the flag resolves ESM-only `file-type`). Measured locally on the
+  seeded test DB (2026-11-28): HTTP throughput +50-95% at 20 concurrent requests
+  and ~1 GB lower peak RSS, but idle RSS is higher (server 1.19 GB vs 846 MB,
+  worker 983 vs 853 MB on Node 26), so for a mostly idle CRM it costs memory.
+  The Docker image stays on Node.
 - **No Docker? Run Postgres 18 from Homebrew.** `brew install postgresql@18`
   (keg-only), `initdb` a throwaway data dir and `pg_ctl -o "-p 5433"`, then point
   `.env.test` at 5433 for the run. Colima's DNS has failed to reach Docker Hub.

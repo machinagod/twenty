@@ -26,10 +26,25 @@ This feature therefore:
 
 ## 2. Configuration
 
-Rules are edited per workspace in **Settings > Roles > (role) > object permissions >
-Record-level**, the slot where upstream shows its locked Enterprise section. Each
-rule belongs to one (role, object) pair and holds conditions combined with AND or
-OR. Rules apply as soon as they are saved, with no restart.
+Rules are edited per workspace in **Settings > Roles > (role) > Permissions >
+Objects**: add or expand an object override and the **Record-level** section sits
+at the bottom of its panel, where upstream offers its Enterprise "New rule"
+button (v2.6x). Each rule belongs to one (role, object) pair and holds conditions
+combined with AND or OR. Rules apply as soon as they are saved, with no restart.
+
+### Users with several roles
+
+Since v2.6x a user can hold several roles (`userWorkspaceRoleMap` maps a user
+workspace to a list of role ids) and Twenty grants an operation when any of them
+grants it. Scoping combines the roles per operation (read, update, soft delete,
+destroy), counting only roles that hold that operation on **every record** of the
+object (`rolesPermissions`, an AGPL cache):
+
+- such a role with no rule on the object lifts the scope;
+- such roles with rules each add their rules, ORed together;
+- a role without the operation adds nothing, so a read-only role never unlocks
+  writes and a role that cannot read never widens a scoped one;
+- a user with rules on the object but no qualifying role matches nothing.
 
 Rules are stored in `core.recordScopingRule` (one row per role and object, deleted
 with the role or object) and managed through the metadata GraphQL API, which needs
@@ -134,7 +149,8 @@ is no longer read and can be removed.
    `recordScopingRulesByRoleId`.
 2. **Cache** — `WorkspaceRecordScopingRulesCacheService` groups the workspace's
    rows by role ID. `workspace-orm.manager.ts` reads that key, plus the
-   `userWorkspaceRoleMap` and `roleIdsWithAllRecordsAccess` caches, when a
+   `userWorkspaceRoleMap`, `roleIdsWithAllRecordsAccess` and `rolesPermissions`
+   caches, when a
    workspace ORM context is loaded and stores them as one `recordScoping` field on
    `ORMWorkspaceContext`; `WorkspaceDataSourceService` copies it onto
    `WorkspaceInternalContext`. Upstream's own principals and record permissions
@@ -143,7 +159,7 @@ is no longer read and can be removed.
 3. **Resolve values** — at query time, `utils/resolve-record-scoping.util.ts` turns
    the current role's rules + the current workspace member into concrete conditions.
 4. **Build** — `utils/build-record-scoping-condition.util.ts` renders them to one
-   parameterised, alias-qualified `SqlCondition` (`"alias"."column" = :param`).
+   parameterised, alias-qualified `SQLCondition` (`"alias"."column" = :param`).
 
 ### Enforcement chokepoint
 
@@ -183,9 +199,18 @@ the standard messaging objects (`message`, `messageThread`,
 `messageChannelMessageAssociationMessageFolder`): a non-admin user only sees rows
 synced through a mailbox they connected (`core.connectedAccount.userWorkspaceId`)
 or through a channel shared with everyone (`SHARE_EVERYTHING`, for shared
-addresses and groups). Upstream's channel visibility (`SUBJECT`, `METADATA`)
-only masked content after the query, so every user could list every thread,
-subject and participant.
+addresses and groups). Before v2.6x upstream's channel visibility (`SUBJECT`,
+`METADATA`) only masked content after the query, so every user could list every
+thread, subject and participant.
+
+Since v2.6x upstream reads every member's messages through an individual role
+whose row-level rules follow each mailbox's visibility (`permissions/channel-visibility/`,
+synced by `ChannelVisibilityRuleSyncService`; the 2.64 upgrade revokes role-wide
+access to the channel objects). Both layers apply: upstream masks the content of
+another member's `METADATA`/`SUBJECT` mailbox, and the fork's rule hides those rows
+from non-admins altogether. Upstream's own channel-visibility integration tests
+that expect a member to *see* another member's masked rows therefore fail on the
+fork by design.
 
 - Code: `twenty-orm/record-scoping/utils/build-message-visibility-condition.util.ts`,
   added in `WorkspaceRepository.applyRecordScopingForAlias` next to the rules.
@@ -193,10 +218,12 @@ subject and participant.
   `core.connectedAccount`, so there is no cache to invalidate. Threads are
   reached through `message.messageThreadId` (the association's own
   `messageThreadId` is not populated by the sync).
-- Admins (roles with `canUpdateAllSettings`, i.e. `roleIdsWithAllRecordsAccess`)
-  are not restricted and skip the upstream content masking too
-  (`MessageMailboxAdminService`, used by the `message` visibility handler that
-  upstream's `CommonRecordVisibilityService` runs on every result tree).
+- Admins (users with any role that has `canUpdateAllSettings`, i.e.
+  `roleIdsWithAllRecordsAccess`) are not restricted by the fork's rule, so they
+  list every mailbox. Since v2.6x their individual role still masks another
+  member's private content as its visibility allows (`MessageMailboxAdminService`
+  no longer bypasses the `message` masking: upstream's handler returns early for
+  every member). Upstream's timeline still shows admins every subject.
 - The person/company timeline lists and searches threads with permission checks
   bypassed, so `TimelineMessagingService` applies the same SQL explicitly, drops
   replies that only reached someone else's mailbox, and gives admins full
