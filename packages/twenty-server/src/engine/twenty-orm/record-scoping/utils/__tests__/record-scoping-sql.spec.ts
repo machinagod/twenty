@@ -5,6 +5,7 @@ import {
 } from 'src/engine/twenty-orm/query-builder/__tests__/workspace-select-query-builder-test-shapes.util';
 import { WorkspaceSelectQueryBuilder } from 'src/engine/twenty-orm/query-builder/workspace-select-query-builder';
 import { type RecordScopingRulesByRoleId } from 'src/engine/twenty-orm/record-scoping/types/record-scoping-rule.type';
+import { type RoleRecordsPermissions } from 'src/engine/permissions/types/role-records-permissions.type';
 import { buildRecordScopingCondition } from 'src/engine/twenty-orm/record-scoping/utils/build-record-scoping-condition.util';
 
 const authContext = {
@@ -48,7 +49,19 @@ const applyRecordScoping = (queryBuilder: WorkspaceSelectQueryBuilder) => {
       alias,
       objectMetadataId,
       recordScopingRulesByRoleId,
-      userWorkspaceRoleMap: { 'uw-1': 'role-1' },
+      operationType: 'read',
+      userWorkspaceRoleMap: { 'uw-1': ['role-1'] },
+      rolesPermissions: {
+        'role-1': {
+          canReadAllRecords: true,
+          canUpdateAllRecords: false,
+          canSoftDeleteAllRecords: false,
+          canDestroyAllRecords: false,
+          objects: {
+            [objectMetadataId]: { canReadAllRecords: true },
+          },
+        } as unknown as RoleRecordsPermissions,
+      },
       authContext,
       getRelatedTableName: (relatedObjectMetadataId) =>
         relatedObjectMetadataId === 'company-id'

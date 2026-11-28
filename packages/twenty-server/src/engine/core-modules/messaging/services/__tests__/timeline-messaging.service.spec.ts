@@ -5,8 +5,9 @@ import { type FileUrlService } from 'src/engine/core-modules/file/file-url/file-
 import { TimelineMessagingService } from 'src/engine/core-modules/messaging/services/timeline-messaging.service';
 import { type ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
 import { type MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
-import { type RecordPermissionsService } from 'src/engine/permissions/record-permissions.service';
+import { type RecordPermissionsReadService } from 'src/engine/permissions/record-permissions-read.service';
 import { type WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
+import { type WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { type MessageMailboxAdminService } from 'src/modules/messaging/common/services/message-mailbox-admin.service';
 
 describe('TimelineMessagingService mailbox visibility', () => {
@@ -33,8 +34,9 @@ describe('TimelineMessagingService mailbox visibility', () => {
       { executeInWorkspaceContext } as unknown as WorkspaceOrmManager,
       {} as Repository<MessageChannelEntity>,
       {} as Repository<ConnectedAccountEntity>,
+      {} as WorkspaceCacheService,
       {} as FileUrlService,
-      {} as RecordPermissionsService,
+      {} as RecordPermissionsReadService,
       { isAdmin } as unknown as MessageMailboxAdminService,
     );
   });

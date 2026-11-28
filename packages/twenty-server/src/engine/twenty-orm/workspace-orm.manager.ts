@@ -130,6 +130,7 @@ export class WorkspaceOrmManager {
       recordScopingRulesByRoleId,
       userWorkspaceRoleMap,
       roleIdsWithAllRecordsAccess,
+      rolesPermissions,
     } = await this.workspaceCacheService.getOrRecompute(workspaceId, [
       'flatObjectMetadataMaps',
       'flatFieldMetadataMapsOrm',
@@ -140,6 +141,7 @@ export class WorkspaceOrmManager {
       'recordScopingRulesByRoleId',
       'userWorkspaceRoleMap',
       'roleIdsWithAllRecordsAccess',
+      'rolesPermissions',
     ]);
 
     const { idByNameSingular: objectIdByNameSingular } =
@@ -183,6 +185,7 @@ export class WorkspaceOrmManager {
         rulesByRoleId: recordScopingRulesByRoleId,
         userWorkspaceRoleMap,
         roleIdsWithAllRecordsAccess,
+        rolesPermissions,
       },
     };
   }

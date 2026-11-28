@@ -2319,6 +2319,7 @@ export class WorkspaceRepository<TEntity extends ObjectLiteral = ObjectRecord> {
       queryBuilder,
       alias,
       flatObjectMetadata,
+      operationType,
     });
 
     const condition = await this.buildPermissionsConditionForAlias({
@@ -2485,10 +2486,12 @@ export class WorkspaceRepository<TEntity extends ObjectLiteral = ObjectRecord> {
     queryBuilder,
     alias,
     flatObjectMetadata,
+    operationType,
   }: {
     queryBuilder: WorkspaceSelectQueryBuilder;
     alias: string;
     flatObjectMetadata: FlatObjectMetadata;
+    operationType: ObjectRecordsOperationType;
   }): void {
     const { internalContext } = this.options;
     const { recordScoping } = internalContext;
@@ -2511,8 +2514,10 @@ export class WorkspaceRepository<TEntity extends ObjectLiteral = ObjectRecord> {
     const recordScopingCondition = buildRecordScopingCondition({
       alias,
       objectMetadataId: flatObjectMetadata.id,
+      operationType,
       recordScopingRulesByRoleId: recordScoping.rulesByRoleId,
       userWorkspaceRoleMap: recordScoping.userWorkspaceRoleMap,
+      rolesPermissions: recordScoping.rolesPermissions,
       authContext: this.options.authContext,
       getRelatedTableName: getTableName,
     });

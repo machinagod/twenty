@@ -7,7 +7,10 @@ describe('MessageMailboxAdminService', () => {
 
   beforeEach(() => {
     getOrRecompute = jest.fn().mockResolvedValue({
-      userWorkspaceRoleMap: { 'uw-admin': 'role-admin', 'uw-rep': 'role-rep' },
+      userWorkspaceRoleMap: {
+        'uw-admin': ['role-admin'],
+        'uw-rep': ['role-rep'],
+      },
       roleIdsWithAllRecordsAccess: ['role-admin'],
     });
     service = new MessageMailboxAdminService({

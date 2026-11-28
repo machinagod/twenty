@@ -29,8 +29,9 @@ const adminAuthContext = {
 } as unknown as WorkspaceAuthContext;
 
 const userWorkspaceRoleMap = {
-  'uw-member': 'role-member',
-  'uw-admin': 'role-admin',
+  'uw-member': ['role-member'],
+  'uw-admin': ['role-admin'],
+  'uw-member-and-admin': ['role-member', 'role-admin'],
 };
 
 const build = (
@@ -73,6 +74,16 @@ describe('isAdminUserWorkspace', () => {
     expect(
       isAdminUserWorkspace({ ...base, userWorkspaceId: 'uw-unknown' }),
     ).toBe(false);
+  });
+
+  it('should be true when any of the user roles is an admin role', () => {
+    expect(
+      isAdminUserWorkspace({
+        userWorkspaceRoleMap,
+        adminRoleIds: ['role-admin'],
+        userWorkspaceId: 'uw-member-and-admin',
+      }),
+    ).toBe(true);
   });
 });
 

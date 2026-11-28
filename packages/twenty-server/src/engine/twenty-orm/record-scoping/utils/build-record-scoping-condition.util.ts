@@ -1,8 +1,13 @@
+import {
+  type ObjectRecordsOperationType,
+  type ObjectRecordsPermissions,
+} from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { type UserWorkspaceRoleMap } from 'src/engine/metadata-modules/role-target/types/user-workspace-role-map.type';
+import { type RoleRecordsPermissions } from 'src/engine/permissions/types/role-records-permissions.type';
 import {
   type CurrentWorkspaceMemberLike,
   type RecordScopingLogicalOperator,
@@ -11,31 +16,45 @@ import {
   type ResolvedRecordScopingValueCondition,
 } from 'src/engine/twenty-orm/record-scoping/types/record-scoping-rule.type';
 import { resolveRecordScoping } from 'src/engine/twenty-orm/record-scoping/utils/resolve-record-scoping.util';
-import { type SqlCondition } from 'src/engine/permissions/types/sql-condition.type';
+import { type SQLCondition } from 'src/engine/permissions/types/sql-condition.type';
 import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migration/utils/remove-sql-injection.util';
 
-const MATCH_NOTHING: SqlCondition = { sql: '1 = 0', parameters: {} };
+const MATCH_NOTHING: SQLCondition = { sql: '1 = 0', parameters: {} };
 
-// Builds the record-level scoping condition for the current role on one table alias,
-// or undefined when no rule applies. The condition is alias-qualified because every
-// workspace statement (SELECT, UPDATE, DELETE, soft-delete) aliases its tables, and
-// joined aliases get the condition on their ON clause.
+// Builds the record-level scoping condition for the current user on one table
+// alias, or undefined when no rule applies. The condition is alias-qualified
+// because every workspace statement (SELECT, UPDATE, DELETE, soft-delete)
+// aliases its tables, and joined aliases get the condition on their ON clause.
+//
+// A user can hold several roles, and Twenty grants an operation when any of
+// them grants it, so the roles are combined per operation. Only a role that
+// holds the operation on every record of the object counts:
+// - such a role with no rule on the object lifts the scope;
+// - such roles with rules each add their rules, ORed together;
+// - a role without the operation adds nothing, so it can never widen what a
+//   scoped role reaches (a read-only role does not unlock writes).
+// When the user has rules on the object but no role qualifies, nothing
+// matches.
 export const buildRecordScopingCondition = ({
   alias,
   objectMetadataId,
+  operationType,
   recordScopingRulesByRoleId,
   userWorkspaceRoleMap,
+  rolesPermissions,
   authContext,
   getRelatedTableName,
 }: {
   alias: string;
   objectMetadataId: string;
+  operationType: ObjectRecordsOperationType;
   recordScopingRulesByRoleId: RecordScopingRulesByRoleId | undefined;
   userWorkspaceRoleMap: UserWorkspaceRoleMap;
+  rolesPermissions: Record<string, RoleRecordsPermissions>;
   authContext: WorkspaceAuthContext;
   // Escaped, schema-qualified table of an object, for related-record conditions.
   getRelatedTableName: (objectMetadataId: string) => string | undefined;
-}): SqlCondition | undefined => {
+}): SQLCondition | undefined => {
   if (!recordScopingRulesByRoleId) {
     return undefined;
   }
@@ -46,46 +65,114 @@ export const buildRecordScopingCondition = ({
     return undefined;
   }
 
-  const roleId = userWorkspaceRoleMap[authContext.userWorkspaceId];
-
-  if (!roleId) {
-    return undefined;
-  }
-
-  const rulesForObject = (recordScopingRulesByRoleId[roleId] ?? []).filter(
-    (rule) => rule.objectMetadataId === objectMetadataId,
+  const roleIds = userWorkspaceRoleMap[authContext.userWorkspaceId] ?? [];
+  const rulesForObjectByRoleId = new Map(
+    roleIds.map((roleId) => [
+      roleId,
+      (recordScopingRulesByRoleId[roleId] ?? []).filter(
+        (rule) => rule.objectMetadataId === objectMetadataId,
+      ),
+    ]),
   );
 
-  if (rulesForObject.length === 0) {
+  if (![...rulesForObjectByRoleId.values()].some((rules) => rules.length > 0)) {
     return undefined;
   }
 
-  const resolved = resolveRecordScoping({
-    rules: rulesForObject,
-    currentWorkspaceMember:
-      authContext.workspaceMember as unknown as CurrentWorkspaceMemberLike,
-  });
+  const baseParameterPrefix = `recordScoping_${alias.replace(/[^A-Za-z0-9_]/g, '_')}`;
+  const roleConditions: SQLCondition[] = [];
 
-  if (resolved.kind === 'none') {
-    return undefined;
-  }
+  for (const [roleIndex, roleId] of roleIds.entries()) {
+    if (
+      !doesRoleGrantOperationOnAllRecords({
+        rolePermissions: rolesPermissions[roleId],
+        objectMetadataId,
+        operationType,
+      })
+    ) {
+      continue;
+    }
 
-  if (resolved.kind === 'match-nothing') {
-    return MATCH_NOTHING;
-  }
+    const rulesForObject = rulesForObjectByRoleId.get(roleId) ?? [];
 
-  const parameterPrefix = `recordScoping_${alias.replace(/[^A-Za-z0-9_]/g, '_')}`;
+    if (rulesForObject.length === 0) {
+      return undefined;
+    }
 
-  return (
-    renderConditionGroup({
+    const resolved = resolveRecordScoping({
+      rules: rulesForObject,
+      currentWorkspaceMember:
+        authContext.workspaceMember as unknown as CurrentWorkspaceMemberLike,
+    });
+
+    if (resolved.kind === 'none') {
+      return undefined;
+    }
+
+    if (resolved.kind === 'match-nothing') {
+      continue;
+    }
+
+    // The first role keeps the historical parameter names; later roles get
+    // their own so the ORed conditions never share a parameter.
+    const roleCondition = renderConditionGroup({
       alias,
-      parameterPrefix,
+      parameterPrefix:
+        roleIndex === 0
+          ? baseParameterPrefix
+          : `${baseParameterPrefix}_role${roleIndex}`,
       logicalOperator: resolved.logicalOperator,
       conditions: resolved.conditions,
       getRelatedTableName,
-    }) ?? MATCH_NOTHING
-  );
+    });
+
+    if (isDefined(roleCondition)) {
+      roleConditions.push(roleCondition);
+    }
+  }
+
+  if (roleConditions.length === 0) {
+    return MATCH_NOTHING;
+  }
+
+  if (roleConditions.length === 1) {
+    return roleConditions[0];
+  }
+
+  return {
+    sql: `(${roleConditions.map(({ sql }) => sql).join(' OR ')})`,
+    parameters: Object.assign(
+      {},
+      ...roleConditions.map(({ parameters }) => parameters),
+    ),
+  };
 };
+
+const ALL_RECORDS_PERMISSION_BY_OPERATION_TYPE = {
+  create: 'canCreateAllRecords',
+  read: 'canReadAllRecords',
+  update: 'canUpdateAllRecords',
+  softDelete: 'canSoftDeleteAllRecords',
+  destroy: 'canDestroyAllRecords',
+} as const satisfies Record<
+  ObjectRecordsOperationType,
+  keyof ObjectRecordsPermissions
+>;
+
+// Only an object-wide grant counts: a partial grant (canReadSomeRecords) is
+// already a row-level restriction of its own.
+const doesRoleGrantOperationOnAllRecords = ({
+  rolePermissions,
+  objectMetadataId,
+  operationType,
+}: {
+  rolePermissions: RoleRecordsPermissions | undefined;
+  objectMetadataId: string;
+  operationType: ObjectRecordsOperationType;
+}): boolean =>
+  rolePermissions?.objects[objectMetadataId]?.[
+    ALL_RECORDS_PERMISSION_BY_OPERATION_TYPE[operationType]
+  ] === true;
 
 // Undefined when a related object has no table any more: the caller fails closed.
 const renderConditionGroup = ({
@@ -100,8 +187,8 @@ const renderConditionGroup = ({
   logicalOperator: RecordScopingLogicalOperator;
   conditions: ResolvedRecordScopingCondition[];
   getRelatedTableName: (objectMetadataId: string) => string | undefined;
-}): SqlCondition | undefined => {
-  const renderedConditions: SqlCondition[] = [];
+}): SQLCondition | undefined => {
+  const renderedConditions: SQLCondition[] = [];
 
   for (const [index, condition] of conditions.entries()) {
     const parameterKey = `${parameterPrefix}_${index}`;
@@ -170,7 +257,7 @@ const renderEmailsCondition = ({
   alias: string;
   condition: ResolvedRecordScopingValueCondition;
   parameterKey: string;
-}): SqlCondition => {
+}): SQLCondition => {
   if (condition.operator !== 'eq' || typeof condition.value !== 'string') {
     return MATCH_NOTHING;
   }
@@ -193,7 +280,7 @@ const renderValueCondition = ({
   condition: ResolvedRecordScopingValueCondition;
   column: string;
   parameterKey: string;
-}): SqlCondition => {
+}): SQLCondition => {
   switch (condition.operator) {
     case 'eq':
       return {

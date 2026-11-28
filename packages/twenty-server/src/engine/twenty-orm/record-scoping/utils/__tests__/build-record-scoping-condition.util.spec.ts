@@ -1,4 +1,5 @@
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { type RoleRecordsPermissions } from 'src/engine/permissions/types/role-records-permissions.type';
 import {
   type RecordScopingRule,
   type RecordScopingRulesByRoleId,
@@ -17,7 +18,40 @@ const apiKeyAuthContext = {
   apiKey: { id: 'api-key-1' },
 } as unknown as WorkspaceAuthContext;
 
-const userWorkspaceRoleMap = { 'uw-1': 'role-1' };
+const userWorkspaceRoleMap = { 'uw-1': ['role-1'] };
+
+const READ_ALL = { canReadAllRecords: true };
+const READ_AND_UPDATE_ALL = {
+  canReadAllRecords: true,
+  canUpdateAllRecords: true,
+};
+
+const buildRolePermissions = (
+  objectPermissionsById: Record<string, Record<string, boolean>>,
+): RoleRecordsPermissions =>
+  ({
+    canReadAllRecords: false,
+    canUpdateAllRecords: false,
+    canSoftDeleteAllRecords: false,
+    canDestroyAllRecords: false,
+    objects: objectPermissionsById,
+  }) as unknown as RoleRecordsPermissions;
+
+const rolesPermissions: Record<string, RoleRecordsPermissions> = {
+  'role-1': buildRolePermissions({
+    'opportunity-id': READ_AND_UPDATE_ALL,
+    'person-id': READ_ALL,
+  }),
+  'role-other': buildRolePermissions({
+    'opportunity-id': READ_AND_UPDATE_ALL,
+    'person-id': READ_ALL,
+  }),
+  'role-reader': buildRolePermissions({ 'opportunity-id': READ_ALL }),
+  'role-blind': buildRolePermissions({ 'person-id': READ_ALL }),
+  'role-partial-reader': buildRolePermissions({
+    'opportunity-id': { canReadSomeRecords: true },
+  }),
+};
 
 const ownerRule: RecordScopingRule = {
   objectMetadataId: 'opportunity-id',
@@ -35,8 +69,10 @@ const buildForOpportunity = (
   buildRecordScopingCondition({
     alias: 'opportunity',
     objectMetadataId: 'opportunity-id',
+    operationType: 'read',
     recordScopingRulesByRoleId: rulesByRole,
     userWorkspaceRoleMap,
+    rolesPermissions,
     authContext: userAuthContext,
     getRelatedTableName: (objectMetadataId) =>
       ({ 'company-id': '"ws"."company"', 'document-id': '"ws"."_documento"' })[
@@ -70,8 +106,167 @@ describe('buildRecordScopingCondition', () => {
 
   it('should return undefined when the role has no rules', () => {
     expect(
-      buildForOpportunity({ userWorkspaceRoleMap: { 'uw-1': 'role-other' } }),
+      buildForOpportunity({ userWorkspaceRoleMap: { 'uw-1': ['role-other'] } }),
     ).toBeUndefined();
+  });
+
+  describe('with several roles', () => {
+    const memberRule: RecordScopingRule = {
+      objectMetadataId: 'opportunity-id',
+      logicalOperator: 'AND',
+      conditions: [{ column: 'stage', operator: 'eq', staticValue: 'NEW' }],
+    };
+
+    it('should lift the scope when another role reads the object with no rule', () => {
+      expect(
+        buildForOpportunity({
+          userWorkspaceRoleMap: { 'uw-1': ['role-1', 'role-reader'] },
+        }),
+      ).toBeUndefined();
+    });
+
+    it('should keep the scope when the other role cannot read the object', () => {
+      expect(
+        buildForOpportunity({
+          userWorkspaceRoleMap: { 'uw-1': ['role-blind', 'role-1'] },
+        }),
+      ).toEqual({
+        sql: '("opportunity"."ownerId" = :recordScoping_opportunity_role1_0)',
+        parameters: { recordScoping_opportunity_role1_0: 'wm-current' },
+      });
+    });
+
+    it('should treat a role with no cached permissions as unable to read', () => {
+      expect(
+        buildForOpportunity({
+          userWorkspaceRoleMap: { 'uw-1': ['role-1', 'role-unknown'] },
+        }),
+      ).toEqual({
+        sql: '("opportunity"."ownerId" = :recordScoping_opportunity_0)',
+        parameters: { recordScoping_opportunity_0: 'wm-current' },
+      });
+    });
+
+    it('should OR the rules of several scoped roles with distinct parameters', () => {
+      expect(
+        buildForOpportunity({
+          recordScopingRulesByRoleId: {
+            'role-1': [ownerRule],
+            'role-other': [memberRule],
+          },
+          userWorkspaceRoleMap: { 'uw-1': ['role-1', 'role-other'] },
+        }),
+      ).toEqual({
+        sql: '(("opportunity"."ownerId" = :recordScoping_opportunity_0) OR ("opportunity"."stage" = :recordScoping_opportunity_role1_0))',
+        parameters: {
+          recordScoping_opportunity_0: 'wm-current',
+          recordScoping_opportunity_role1_0: 'NEW',
+        },
+      });
+    });
+
+    it('should drop a scoped role whose rule matches nothing and keep the others', () => {
+      expect(
+        buildForOpportunity({
+          recordScopingRulesByRoleId: {
+            'role-1': [
+              {
+                ...ownerRule,
+                conditions: [
+                  {
+                    column: 'ownerId',
+                    operator: 'eq',
+                    currentWorkspaceMemberField: 'missingField',
+                  },
+                ],
+              },
+            ],
+            'role-other': [memberRule],
+          },
+          userWorkspaceRoleMap: { 'uw-1': ['role-1', 'role-other'] },
+        }),
+      ).toEqual({
+        sql: '("opportunity"."stage" = :recordScoping_opportunity_role1_0)',
+        parameters: { recordScoping_opportunity_role1_0: 'NEW' },
+      });
+    });
+
+    it('should match nothing when every scoped role matches nothing', () => {
+      expect(
+        buildForOpportunity({
+          recordScopingRulesByRoleId: {
+            'role-1': [
+              {
+                ...ownerRule,
+                conditions: [
+                  {
+                    column: 'ownerId',
+                    operator: 'eq',
+                    currentWorkspaceMemberField: 'missingField',
+                  },
+                ],
+              },
+            ],
+          },
+          userWorkspaceRoleMap: { 'uw-1': ['role-1', 'role-blind'] },
+        }),
+      ).toEqual({ sql: '1 = 0', parameters: {} });
+    });
+
+    it('should leave a user with no rule on the object to object permissions', () => {
+      expect(
+        buildForOpportunity({
+          userWorkspaceRoleMap: { 'uw-1': ['role-blind', 'role-reader'] },
+        }),
+      ).toBeUndefined();
+    });
+
+    it('should not let a read-only role lift the scope of a write', () => {
+      expect(
+        buildForOpportunity({
+          operationType: 'update',
+          userWorkspaceRoleMap: { 'uw-1': ['role-1', 'role-reader'] },
+        }),
+      ).toEqual({
+        sql: '("opportunity"."ownerId" = :recordScoping_opportunity_0)',
+        parameters: { recordScoping_opportunity_0: 'wm-current' },
+      });
+    });
+
+    it('should not let a partial grant lift the scope', () => {
+      expect(
+        buildForOpportunity({
+          userWorkspaceRoleMap: { 'uw-1': ['role-1', 'role-partial-reader'] },
+        }),
+      ).toEqual({
+        sql: '("opportunity"."ownerId" = :recordScoping_opportunity_0)',
+        parameters: { recordScoping_opportunity_0: 'wm-current' },
+      });
+    });
+
+    it('should not add the rule of a role that cannot run the operation', () => {
+      expect(
+        buildForOpportunity({
+          recordScopingRulesByRoleId: {
+            'role-1': [ownerRule],
+            'role-blind': [memberRule],
+          },
+          userWorkspaceRoleMap: { 'uw-1': ['role-1', 'role-blind'] },
+        }),
+      ).toEqual({
+        sql: '("opportunity"."ownerId" = :recordScoping_opportunity_0)',
+        parameters: { recordScoping_opportunity_0: 'wm-current' },
+      });
+    });
+
+    it('should match nothing when the only scoped role cannot run the operation', () => {
+      expect(
+        buildForOpportunity({
+          operationType: 'destroy',
+          userWorkspaceRoleMap: { 'uw-1': ['role-1'] },
+        }),
+      ).toEqual({ sql: '1 = 0', parameters: {} });
+    });
   });
 
   it('should build an alias-qualified condition bound to the current member', () => {

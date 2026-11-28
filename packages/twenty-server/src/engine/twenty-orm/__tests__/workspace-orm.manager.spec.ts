@@ -85,20 +85,30 @@ describe('workspace context record scoping', () => {
     ],
   };
 
+  const ROLES_PERMISSIONS = {
+    'member-role-id': {
+      canReadAllRecords: true,
+      canUpdateAllRecords: true,
+      canSoftDeleteAllRecords: true,
+      canDestroyAllRecords: false,
+      objects: {},
+    },
+  };
+
   const buildModule = () =>
     Test.createTestingModule({
       providers: [
         WorkspaceOrmManager,
         { provide: WorkspaceDataSourceService, useValue: {} },
         {
-          provide: PrincipalPermissionsService,
+          provide: PrincipalPermissionsReadService,
           useValue: {
             resolvePermissionsPrincipals: jest
               .fn()
               .mockResolvedValue(undefined),
           },
         },
-        { provide: RecordPermissionsService, useValue: {} },
+        { provide: RecordPermissionsReadService, useValue: {} },
         {
           provide: EnterprisePlanService,
           useValue: { isValid: jest.fn().mockReturnValue(false) },
@@ -115,8 +125,9 @@ describe('workspace context record scoping', () => {
               featureFlagsMap: {},
               billingEntitlements: {},
               recordScopingRulesByRoleId: memberOwnerRules,
-              userWorkspaceRoleMap: { 'user-workspace-id': 'member-role-id' },
+              userWorkspaceRoleMap: { 'user-workspace-id': ['member-role-id'] },
               roleIdsWithAllRecordsAccess: ['admin-role-id'],
+              rolesPermissions: ROLES_PERMISSIONS,
             }),
           },
         },
@@ -138,8 +149,9 @@ describe('workspace context record scoping', () => {
 
     expect(context.recordScoping).toEqual({
       rulesByRoleId: memberOwnerRules,
-      userWorkspaceRoleMap: { 'user-workspace-id': 'member-role-id' },
+      userWorkspaceRoleMap: { 'user-workspace-id': ['member-role-id'] },
       roleIdsWithAllRecordsAccess: ['admin-role-id'],
+      rolesPermissions: ROLES_PERMISSIONS,
     });
     expect(
       module.get(WorkspaceCacheService).getOrRecompute,
@@ -149,6 +161,7 @@ describe('workspace context record scoping', () => {
         'recordScopingRulesByRoleId',
         'userWorkspaceRoleMap',
         'roleIdsWithAllRecordsAccess',
+        'rolesPermissions',
       ]),
     );
     await module.close();

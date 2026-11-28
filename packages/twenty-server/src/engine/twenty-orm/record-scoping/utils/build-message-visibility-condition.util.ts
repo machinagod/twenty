@@ -3,10 +3,10 @@ import { isDefined } from 'twenty-shared/utils';
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { type UserWorkspaceRoleMap } from 'src/engine/metadata-modules/role-target/types/user-workspace-role-map.type';
-import { type SqlCondition } from 'src/engine/permissions/types/sql-condition.type';
+import { type SQLCondition } from 'src/engine/permissions/types/sql-condition.type';
 import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migration/utils/remove-sql-injection.util';
 
-export const MATCH_NO_MESSAGES: SqlCondition = { sql: '1 = 0', parameters: {} };
+export const MATCH_NO_MESSAGES: SQLCondition = { sql: '1 = 0', parameters: {} };
 
 export const MESSAGE_VISIBILITY_OBJECT_NAMES = [
   'message',
@@ -34,9 +34,10 @@ export const isAdminUserWorkspace = ({
   userWorkspaceRoleMap: UserWorkspaceRoleMap;
   adminRoleIds: string[];
 }): boolean => {
-  const roleId = userWorkspaceRoleMap[userWorkspaceId];
-
-  return isDefined(roleId) && adminRoleIds.includes(roleId);
+  // Any admin role is enough: a user's roles grant what any of them grants.
+  return (userWorkspaceRoleMap[userWorkspaceId] ?? []).some((roleId) =>
+    adminRoleIds.includes(roleId),
+  );
 };
 
 // The rows of a messaging object a user may see: those synced through a
@@ -62,7 +63,7 @@ export const renderMessageVisibilitySql = ({
   parameterPrefix: string;
   workspaceId: string;
   userWorkspaceId: string;
-}): SqlCondition => {
+}): SQLCondition => {
   const workspaceParameter = `${parameterPrefix}_workspaceId`;
   const userWorkspaceParameter = `${parameterPrefix}_userWorkspaceId`;
 
@@ -117,7 +118,7 @@ export const buildMessageVisibilityCondition = ({
   adminRoleIds: string[];
   // Escaped, schema-qualified table of a standard object, by name.
   getStandardTableName: (nameSingular: string) => string | undefined;
-}): SqlCondition | undefined => {
+}): SQLCondition | undefined => {
   if (!isStandardObject || !isMessageVisibilityObjectName(objectNameSingular)) {
     return undefined;
   }

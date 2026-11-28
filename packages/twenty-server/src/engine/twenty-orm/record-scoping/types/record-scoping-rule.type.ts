@@ -1,3 +1,6 @@
+import { type UserWorkspaceRoleMap } from 'src/engine/metadata-modules/role-target/types/user-workspace-role-map.type';
+import { type RoleRecordsPermissions } from 'src/engine/permissions/types/role-records-permissions.type';
+
 // Clean-room record-level locking (Path B). This module is intentionally
 // independent of Twenty's `/* @license Enterprise */` row-level-permission code:
 // it defines our own rule shape and is enforced by our own AGPL applier at the
@@ -68,8 +71,9 @@ export type RecordScopingRulesByRoleId = Record<string, RecordScopingRule[]>;
 // clean-room applier never reads the Enterprise permission engine.
 export type RecordScopingWorkspaceContext = {
   rulesByRoleId: RecordScopingRulesByRoleId;
-  userWorkspaceRoleMap: Record<string, string>;
+  userWorkspaceRoleMap: UserWorkspaceRoleMap;
   roleIdsWithAllRecordsAccess: string[];
+  rolesPermissions: Record<string, RoleRecordsPermissions>;
 };
 
 // Minimal shape we read off the authenticated workspace member.
