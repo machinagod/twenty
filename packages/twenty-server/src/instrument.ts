@@ -12,11 +12,11 @@ import {
 } from '@opentelemetry/sdk-metrics';
 import { isNonEmptyString } from '@sniptt/guards';
 import * as Sentry from '@sentry/node';
-import { nodeProfilingIntegration } from '@sentry/profiling-node';
 
 import { NodeEnvironment } from 'src/engine/core-modules/twenty-config/interfaces/node-environment.interface';
 
 import { ExceptionHandlerDriver } from 'src/engine/core-modules/exception-handler/interfaces';
+import { getSentryProfilingIntegrations } from 'src/engine/core-modules/exception-handler/utils/get-sentry-profiling-integrations.util';
 import { removeAiContentFromSentryEvent } from 'src/engine/core-modules/exception-handler/utils/remove-ai-content-from-sentry-event.util';
 import { POD_NAME } from 'src/engine/core-modules/metrics/constants/pod-name.constant';
 import { MeterDriver } from 'src/engine/core-modules/metrics/types/meter-driver.type';
@@ -94,7 +94,7 @@ if (process.env.EXCEPTION_HANDLER_DRIVER === ExceptionHandlerDriver.SENTRY) {
         },
       }),
       Sentry.vercelAIIntegration(),
-      nodeProfilingIntegration(),
+      ...getSentryProfilingIntegrations(),
     ],
     tracesSampleRate,
     tracesSampler: ({ name, inheritOrSampleWith }) =>
