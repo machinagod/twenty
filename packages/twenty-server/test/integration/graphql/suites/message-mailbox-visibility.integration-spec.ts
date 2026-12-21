@@ -448,13 +448,19 @@ describe('messages are only visible from own or shared mailboxes', () => {
         timelineResponse.body.data.getTimelineThreadsFromPersonId
           .timelineThreads;
 
-      // Upstream's timeline still shows admins every subject.
+      // Since v2.7x upstream reads timeline threads through permission-checked
+      // repositories, so the timeline masks a subject the way the messages
+      // list does (METADATA hides it).
       expect(timelineThreads).toHaveLength(3);
       expect(
         timelineThreads
           .map((thread: { subject: string }) => thread.subject)
           .sort(),
-      ).toEqual(MAILBOXES.map(subjectOf).sort());
+      ).toEqual(
+        MAILBOXES.map(
+          (mailbox) => expectedContent[mailbox](mailbox).subject,
+        ).sort(),
+      );
     });
   });
 

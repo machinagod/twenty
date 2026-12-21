@@ -220,16 +220,16 @@ fork by design.
   `messageThreadId` is not populated by the sync).
 - Admins (users with any role that has `canUpdateAllSettings`, i.e.
   `roleIdsWithAllRecordsAccess`) are not restricted by the fork's rule, so they
-  list every mailbox. Since v2.6x their individual role still masks another
-  member's private content as its visibility allows (`MessageMailboxAdminService`
-  no longer bypasses the `message` masking: upstream's handler returns early for
-  every member). Upstream's timeline still shows admins every subject.
-- The person/company timeline lists and searches threads with permission checks
-  bypassed, so `TimelineMessagingService` applies the same SQL explicitly, drops
-  replies that only reached someone else's mailbox, and gives admins full
-  visibility.
-- A `messageThread` visibility handler masks the thread subject like
-  `message.subject` (relevant for API keys, which the row rule does not cover).
+  list every mailbox. Their individual role still masks another member's
+  private content as its visibility allows.
+- Since v2.7x upstream reads the person/company timeline (threads, messages,
+  participants, search) through permission-checked repositories, so the fork's
+  rule applies there through the ORM chokepoint like everywhere else, and an
+  admin's timeline masks a subject the way the messages list does. The fork's
+  explicit timeline SQL (`restrictedUserWorkspaceId`), its `messageThread`
+  subject-masking handler and `MessageMailboxAdminService` were dropped at the
+  v2.74.0 sync, together with upstream's `CommonRecordVisibility` hooks they
+  plugged into.
 - API keys, applications and system contexts are not restricted by the row rule.
 - Messaging objects are system objects and not searchable, so global search and
   the AI search tools never return them; the integration spec guards that.
