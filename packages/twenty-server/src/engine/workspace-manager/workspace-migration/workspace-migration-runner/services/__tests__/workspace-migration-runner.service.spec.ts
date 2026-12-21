@@ -73,7 +73,9 @@ const MIGRATION = {
     {
       type: 'create',
       metadataName: 'fieldMetadata',
-      flatEntity: { id: 'field-id', universalIdentifier: 'field-universal-id' },
+      flatEntities: [
+        { id: 'field-id', universalIdentifier: 'field-universal-id' },
+      ],
     },
   ],
 } as unknown as WorkspaceMigration;
