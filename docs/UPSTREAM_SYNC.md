@@ -18,15 +18,42 @@ Find the latest stable (non-prerelease) tag:
 
 ## The custom surface (what makes this fork the fork)
 
-As of the 2026-10-09 sync (release tag **`twenty/v2.45.0`** @ `7e1431c84a`):
+As of the 2026-12-21 sync (release tag **`twenty/v2.74.0`** @ `2dd25c552`). The
+v2.57.1 (fork PR #27) and v2.65.0 (fork PR #28) sync branches were never reset onto
+`main` nor deployed, so prod still runs the v2.45 line and the first deploy of this
+sync crosses v2.46-v2.74:
 
 | Theme | Commits | Notes |
 |-------|---------|-------|
-| **record-scoping** | spike (filter builder) + feat (ORM-chokepoint enforcement) + integration tests | The conflict risk. Since v2.4x upstream runs its own SQL builders instead of TypeORM's, and every read/write passes through `WorkspaceRepository.applyRowLevelPermissionPredicateForAlias()` (`twenty-orm/repository/workspace-repository.ts`, AGPL). Our hook is one call there (`applyRecordScopingForAlias`), plus the optional `recordScopingRulesByRoleId` field threaded through `workspace-orm.manager.ts` → `ORMWorkspaceContext` → `WorkspaceDataSourceService.buildInternalContext` → `WorkspaceInternalContext`, and `RecordScopingConfigService` in `twenty-orm.module.ts`. Everything else is self-contained under `record-scoping/`. See `packages/twenty-server/docs/RECORD_SCOPING.md`. |
+| **record-scoping** | spike (filter builder) + feat (ORM-chokepoint enforcement) + settings UI + integration tests | The conflict risk. Since v2.4x upstream runs its own SQL builders instead of TypeORM's, and every read/write passes through `WorkspaceRepository.applyRowLevelPermissionPredicateForAlias()` (`twenty-orm/repository/workspace-repository.ts`, AGPL). Our hook is one call there (`applyRecordScopingForAlias`, right after the `markRowLevelPermissionApplied` guard). Since v2.46 upstream's own permission engine is Enterprise-licensed and the internal context carries `permissionsPrincipals` instead of role maps, so `workspace-orm.manager.ts` loads three AGPL cache keys itself (`recordScopingRulesByRoleId`, `userWorkspaceRoleMap`, `roleIdsWithAllRecordsAccess`) into one `recordScoping` field (`RecordScopingWorkspaceContext`) → `ORMWorkspaceContext` → `WorkspaceDataSourceService.buildInternalContext` → `WorkspaceInternalContext`. Never import from `src/engine/permissions/` Enterprise files in our code (`types/sql-condition.type.ts` has no license header and is fine). Rules live in `core.recordScopingRule` (`metadata-modules/record-scoping-rule/`, registered in `metadata-engine.module.ts`, its cache module in `twenty-orm.module.ts`, the entity in `all-workspace-cache-entity-by-name.constant.ts` and the key in `workspace-cache-key.type.ts`). Front: our `record-scoping/` section replaces the Enterprise one in `SettingsRolePermissionsObjectLevelObjectForm.tsx`; on a sync, re-apply that swap if upstream edits the form. That leaves upstream's Enterprise `record-level-permissions/` UI unreferenced; it stays untouched (clean-room) and `knip.json` ignores that folder so the unused-files rule doesn't fail. The fork sits on its own patch version **2.45.1** (`TWENTY_CURRENT_VERSION`), which holds the `add-record-scoping-rule` instance command and the `copy-record-scoping-rules-from-env` workspace command; the 2.45.0 `import-record-scoping-rules-from-env` command is a kept no-op (see "Fork upgrade commands" below). The same hook applies a built-in mailbox-visibility rule to the messaging objects (`build-message-visibility-condition.util.ts`); outside the chokepoint it is wired into `TimelineMessagingService` / `GetMessagesService` (timeline threads), and the `CommonRecordVisibilityService` handlers that replaced the message post-query hooks in v2.5x (#28679): the admin bypass sits in `ApplyMessagesVisibilityRestrictionsService`, and thread-subject masking is our `messageThread` handler (`query-hooks/message-thread/`). Timeline list, count and thread search take a `restrictedUserWorkspaceId` (undefined for admins). On a sync, re-check those files and any new message read path that bypasses permission checks. See `packages/twenty-server/docs/RECORD_SCOPING.md`. |
 | **deploy/telemetry** | Railway deploy config + telemetry-off (via env, not code default) | Disables telemetry through environment, keeps Railway config. |
 | **deploy/fail-closed upgrade** | fix (entrypoint) | `packages/twenty-docker/twenty/entrypoint.sh`: a failed boot `upgrade` exits non-zero (override `UPGRADE_CONTINUE_ON_ERROR=true`), and init/upgrade run with `UPGRADE_PG_DATABASE_TIMEOUT_MS` (default 600000) instead of the 10s runtime timeout. Fixes the v2.20.0 prod incident. Upstream closed our PR #23013 unmerged, so we carry it. |
 | **CI / image build** | GHCR production-image workflow + APP_VERSION semver fix + `railway-deploy.sh` | Builds `ghcr.io/machinagod/twenty:main`; bakes a valid semver `APP_VERSION`. The `deploy` job runs `.github/scripts/railway-deploy.sh` in `routine` or `upgrade` mode through the Railway public API (needs `RAILWAY_TOKEN`); tested by `CI Railway deploy script`. |
 | **record-scoping CI** | `ci-record-scoping.yaml` | Dedicated gate — runs the record-scoping unit + integration tests (Postgres 18/Redis/ClickHouse services) on PRs touching `twenty-orm` and on push to `main`. Catches a silent ORM-chokepoint regression. |
+
+### Fork upgrade commands
+
+Never add a command to a version prod has already upgraded through. Within a
+version the sequence is fast instance, then slow instance, then workspace
+commands, and the cursor is a single position, so a new instance command in an
+applied version sorts behind it and is silently skipped, while a new workspace
+command after it still runs. That is how the 2026-10-10 deploy took prod down: the
+2.45.0 `add-record-scoping-rule` table command never ran, the import that followed
+it failed on the missing table, and the fail-closed entrypoint refused to boot.
+
+Put fork commands in a fork patch version instead (`npx tsx
+packages/twenty-server/scripts/bump-version.ts 2.45.1`; the folder stays `2-45`).
+A whole version always runs after the previous one, and upstream's next minor
+(2.46.0) still sorts after it. Once a command name has been attempted in prod,
+keep it registered (as a no-op if superseded): the cursor is resolved by name and
+an unknown name aborts the upgrade. So at the next sync keep `2.45.1` and `2.45.2`
+in `TWENTY_PREVIOUS_VERSIONS` and their commands registered when replaying onto
+upstream's tag, since prod's cursor will point at them.
+
+**2.45.2** holds `add-retry-workflow-run-command-menu-item`. Upstream added the
+workflow run Retry command (#21458) to the standard definition with no backfill, so
+workspaces older than it never got the item. If upstream ships its own backfill, drop
+nothing: the command skips a workspace that already has the item.
 
 **Dropped commits get pruned, not carried.** The i18n message-compiler fix was a
 custom commit until upstream shipped the same fix; at the 2026-06-24 sync it
@@ -41,6 +68,79 @@ At the 2026-10-09 (v2.45.0) sync three more were dropped because upstream shippe
 them: the **front-component decrypt** fix (upstream #23494, `getPublicEnvVariables`),
 the **EventRow** `height: 'auto'` fix, and the **local logic-function IPC flush**
 fix + its regression test (our upstream PR #22920, merged).
+
+At the 2026-11-13 (v2.57.1) sync the 18 record-scoping and mailbox-visibility
+commits were **ported as three consolidated commits** (server, regenerated clients,
+Settings UI) instead of replayed one by one: v2.46-v2.57 rewrote the permission
+layer every one of them touched, so a per-commit replay would have re-resolved the
+same hook 18 times with no compilable state in between. The net diff
+`twenty/v2.45.0..<last record-scoping commit>` was applied 3-way and then adapted.
+The two AI structured-output fixes moved from the deleted
+`agent-async-executor.service.ts` to `AgentRunTurnService.completeTurn`
+(upstream #28076, one turn engine).
+
+At the 2026-11-28 (v2.65.0) sync the 32 v2.57.1 commits were replayed onto the
+tag (rebuilt from `twenty/v2.57.1..origin/chore/sync-twenty-v2.57.1`). Upstream
+changes that touched the custom surface:
+- **Several roles per user.** `userWorkspaceRoleMap` became `Record<string,
+  string[]>`. Record scoping combines roles per operation through the AGPL
+  `rolesPermissions` cache (see `RECORD_SCOPING.md`, "Users with several roles");
+  mailbox admins are users with any admin role. `SqlCondition` became
+  `SQLCondition`.
+- **Upstream channel visibility** (`permissions/channel-visibility/`, v2.6x):
+  every member reads messages through an individual role whose row-level rules
+  follow each mailbox's visibility, and the 2.64 upgrade revokes role-wide access
+  to the channel objects. The fork's admin bypass in the `message` masking
+  handler became unreachable and was dropped (upstream's file is back as-is);
+  admins now see another member's private content masked like upstream. The
+  fork's row rule still hides other members' private mailboxes from non-admins,
+  so upstream's `channel-visibility-rules` and `google/messaging/channel-visibility`
+  integration specs (7 cases expecting masked rows to be listed) fail on the fork
+  by design. Integration tests that insert mailboxes directly must call
+  `syncChannelVisibilityRules()` (rules and record access groups are precomputed).
+- **Settings > Roles** was rebuilt around object overrides: the object-level
+  form is gone, upstream's Enterprise rule page lives in `rule-page/`, and the
+  record-scoping section is mounted at the bottom of
+  `SettingsRolePermissionsObjectOverridePanel` in place of its "New rule" button.
+  The v2.57 `knip.json` ignore of `record-level-permissions/` was dropped (the
+  folder no longer exists).
+- Timeline threads gained a channel filter (`messageChannelIds`); the mailbox
+  restriction is applied next to it. The migration runner gained enum-option
+  changes, run after the fork's `statement_timeout`. The AI structured-output
+  retry keeps upstream's stop handling (a stopped run spends no retry).
+- **Sentry profiler** is now loaded only when Sentry is enabled and never on Bun
+  (fork commit); see "Running on Bun" below.
+
+At the 2026-12-21 (v2.74.0) sync the v2.65.0 branch was replayed onto the tag
+(`twenty/v2.65.0..origin/chore/sync-twenty-v2.65.0`, 36 commits): the
+non-record-scoping commits one by one, the five record-scoping commits as one
+consolidated port (the net diff for their files, applied 3-way), then one
+adaptation commit. Upstream changes that touched the custom surface:
+- **Messaging visibility moved into the permission layer.** v2.7x removed the
+  `CommonRecordVisibility` query hooks (`message`, `attachment`) and reads the
+  timeline (threads, messages, participants, search) through permission-checked
+  repositories. The fork's rule now reaches the timeline through the ORM
+  chokepoint, so its explicit timeline SQL (`restrictedUserWorkspaceId` in
+  `TimelineMessagingService` / `GetMessagesService`), the `messageThread`
+  subject-masking handler and `MessageMailboxAdminService` were dropped and
+  upstream's files are back as-is. An admin's timeline now masks another
+  member's `METADATA` mailbox subject like the messages list does; the mailbox
+  integration spec expects that. Upstream also added roles that bypass channel
+  visibility (Settings) and a `NONE` channel visibility (2.72).
+- **Settings > Roles** object override panel was rebuilt again: the
+  record-scoping section is mounted under the panel's sections, in place of
+  upstream's Enterprise "New rule" footer.
+- **Entrypoint**: upstream's boot upgrade gained `--disable-database-pause`; the
+  fork's fail-closed handling wraps it.
+- **AI**: the structured-output constants moved to
+  `ai-agent-execution/constants/`; a persona carries `application`.
+- **S3 driver**: copies go through `copyObjectWithContentSha256`; the
+  ConditionalRequestConflict retry uses it too.
+- **Workspace migrations**: a `create` action carries `flatEntities`.
+- The `claude.yml` removal commit was skipped (the tag has no such workflow).
+- `twenty-client-sdk`'s generated metadata client stays at upstream's files
+  (its genql index map can only be regenerated against a live v2.74 server);
+  the front client keeps the record-scoping operations.
 
 **History note (2026-07-15):** the 2026-06-24 v2.14.0 sync was landed as a **merge**
 (`merge: roll fork main back to stable release twenty/v2.14.0`), not the clean
@@ -96,9 +196,24 @@ git push -u origin chore/sync-$TAG
 `record-scoping.integration-spec.ts` proves the clean-room scoping feature is
 wired into the workspace ORM (filters SELECTs/UPDATEs for a scoped role; admin
 still sees all). It's the regression net that catches an upstream refactor
-silently dropping the `applyRecordScoping()` call. It's driven by the
-`RECORD_SCOPING_RULES` entry in `.env.test` (a rule scoped to a custom role
-label, inert for every other suite).
+silently dropping the `applyRecordScoping()` call. It creates its rules through
+the metadata API on a custom role (inert for every other suite), covers both
+value sources, static-value (company / employees) and member-relative
+(opportunity / `ownerId = me`), and checks the Roles permission, validation and
+that deleting a rule lifts the scope without a restart.
+
+### Prod config
+
+Record scoping is **live in prod**. Since 2026-10 the rules are edited in
+Settings > Roles and stored in `core.recordScopingRule`; the 2.45 upgrade
+imported the old `RECORD_SCOPING_RULES` value (the `Member` role on
+`opportunity`, `ownerId = me`). The env var is no longer read; remove it from
+the Twenty service once the import is confirmed. The test's member-relative case
+mirrors that rule, so a wiring regression is caught before deploy.
+
+Worker jobs run in a system context (`shouldBypassPermissionChecks = true`), so
+scoping never applies there. (If a worker path ever starts running user-context
+queries, revisit.)
 
 Local run (services + seeded `test` DB required — mirrors CI's `with-db-reset`):
 
@@ -128,7 +243,7 @@ NODE_ENV=test NODE_OPTIONS="--max-old-space-size=8192" corepack yarn jest \
   test/integration/graphql/suites/record-scoping.integration-spec.ts
 ```
 
-Gotcha: must run under Node 24 (see Watch-items). `nx jest --config …` silently
+Gotcha: must run under the Node in `.nvmrc` (26 since v2.5x). `nx jest --config …` silently
 ignores `--config` — invoke the jest binary through `yarn`, not the nx target.
 
 ## Fork CI / workflows (upstream automation that can't run here)
@@ -282,5 +397,23 @@ half-migrated DB, and the upgrade resumes where it stopped on the next attempt
   `affectedfileshandler.go` after a big jump. Delete
   `packages/twenty-server/dist/packages/twenty-server/tsconfig.tsbuildinfo` and rerun.
   Also rebuild `twenty-emails` if typecheck reports missing `renderEmail` exports.
+- **Node major bumps with upstream.** v2.57 requires Node `^26.5.1` (`.nvmrc`
+  26.12.1, 26.13.1 at v2.65); `yarn install` refuses anything else. Homebrew's
+  `node@26` is just `node`, so `brew upgrade node` was used at the 2026-11-13 sync.
+- **Running on Bun (not used in prod).** Since the v2.65 sync the server and
+  worker run on Bun 1.4.5 with no shim: `bun --conditions=module-sync
+  dist/main.js` (the flag resolves ESM-only `file-type`). Measured locally on the
+  seeded test DB (2026-11-28): HTTP throughput +50-95% at 20 concurrent requests
+  and ~1 GB lower peak RSS, but idle RSS is higher (server 1.19 GB vs 846 MB,
+  worker 983 vs 853 MB on Node 26), so for a mostly idle CRM it costs memory.
+  The Docker image stays on Node.
+- **No Docker? Run Postgres 18 from Homebrew.** `brew install postgresql@18`
+  (keg-only), `initdb` a throwaway data dir and `pg_ctl -o "-p 5433"`, then point
+  `.env.test` at 5433 for the run. Colima's DNS has failed to reach Docker Hub.
+- **Generated metadata clients need a live server.** `twenty-front:graphql:generate
+  --configuration=metadata` and `twenty-client-sdk:generate-metadata-client`
+  introspect `localhost:3000/metadata`; start one with `NODE_ENV=test npx nest
+  start` against the seeded test DB. Take upstream's generated files on conflict,
+  then regenerate.
 - **Keep this file and the custom-surface table updated every sync** — it is the
   source of truth for what we replay.
