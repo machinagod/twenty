@@ -163,29 +163,27 @@ export const SettingsRolePermissionsObjectOverridePanel = ({
             </div>
             {rules.length > 0 && (
               <div>
-                    <TableRow
-                      gridTemplateColumns={
-                        OBJECT_OVERRIDE_PANEL_GRID_TEMPLATE_COLUMNS
-                      }
-                    >
-                      <TableHeader>{t`Some records`}</TableHeader>
-                      <TableHeader>{t`Allows`}</TableHeader>
-                      <TableHeader />
-                    </TableRow>
-                    <TableBody>
-                      {rules.map(({ rule, predicates }) => (
-                        <SettingsRolePermissionsObjectOverrideRuleRow
-                          key={rule.universalIdentifier}
-                          roleId={roleId}
-                          objectMetadataItem={objectMetadataItem}
-                          rule={rule}
-                          predicates={predicates}
-                          isEditable={isEditable}
-                        />
-                      ))}
-                    </TableBody>
-                  </>
-                )}
+                <TableRow
+                  gridTemplateColumns={
+                    OBJECT_OVERRIDE_PANEL_GRID_TEMPLATE_COLUMNS
+                  }
+                >
+                  <TableHeader>{t`Some records`}</TableHeader>
+                  <TableHeader>{t`Allows`}</TableHeader>
+                  <TableHeader />
+                </TableRow>
+                <TableBody>
+                  {rules.map(({ rule, predicates }) => (
+                    <SettingsRolePermissionsObjectOverrideRuleRow
+                      key={rule.universalIdentifier}
+                      roleId={roleId}
+                      objectMetadataItem={objectMetadataItem}
+                      rule={rule}
+                      predicates={predicates}
+                      isEditable={isEditable}
+                    />
+                  ))}
+                </TableBody>
               </div>
             )}
           </StyledPanelSections>

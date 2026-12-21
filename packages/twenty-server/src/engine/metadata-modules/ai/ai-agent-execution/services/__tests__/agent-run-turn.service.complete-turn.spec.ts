@@ -14,7 +14,7 @@ import {
 } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-turn.service';
 import { type AgentTurnService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-turn.service';
 import { type RunAgentAttachmentService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/run-agent-attachment.service';
-import { STRUCTURED_OUTPUT_MAX_ATTEMPTS } from 'src/engine/metadata-modules/ai/ai-agent/constants/structured-output-max-attempts.const';
+import { STRUCTURED_OUTPUT_MAX_ATTEMPTS } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/structured-output-max-attempts.const';
 import { type AiBillingService } from 'src/engine/metadata-modules/ai/ai-billing/services/ai-billing.service';
 import { AiException } from 'src/engine/metadata-modules/ai/ai.exception';
 
@@ -86,7 +86,7 @@ describe('AgentRunTurnService.completeTurn structured output', () => {
       started: buildStartedTurn(replyText),
       persona: {
         agentId: 'agent-id',
-        applicationId: null,
+        application: { id: 'application-id' },
         promptCacheKey: 'agent-id',
       } as never,
       responseFormat: { type: 'json', schema: SCHEMA },

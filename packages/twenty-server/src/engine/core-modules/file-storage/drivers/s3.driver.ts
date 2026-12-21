@@ -445,14 +445,12 @@ export class S3Driver implements StorageDriver {
       await new Promise((resolve) => setTimeout(resolve, delayMs));
 
       try {
-        await this.s3Client.send(
-          new CopyObjectCommand({
-            CopySource: copySource,
-            CopySourceIfMatch: ifMatchChecksum,
-            Bucket: this.bucketName,
-            Key: toKey,
-          }),
-        );
+        await this.copyObjectWithContentSha256({
+          CopySource: copySource,
+          CopySourceIfMatch: ifMatchChecksum,
+          Bucket: this.bucketName,
+          Key: toKey,
+        });
 
         return;
       } catch (error) {
@@ -477,13 +475,11 @@ export class S3Driver implements StorageDriver {
       `S3 backend kept rejecting CopySourceIfMatch with ConditionalRequestConflict for ${fromKey}, copying unconditionally`,
     );
 
-    await this.s3Client.send(
-      new CopyObjectCommand({
-        CopySource: copySource,
-        Bucket: this.bucketName,
-        Key: toKey,
-      }),
-    );
+    await this.copyObjectWithContentSha256({
+      CopySource: copySource,
+      Bucket: this.bucketName,
+      Key: toKey,
+    });
   }
 
   // Some S3-compatible backends (e.g. OVHcloud) reject CopySourceIfMatch with 501.
@@ -517,7 +513,7 @@ export class S3Driver implements StorageDriver {
 
         if (isConditionalRequestConflict(error)) {
           await this.copyAfterConditionalConflicts({
-            copySource,
+            copySource: copyInput.CopySource,
             fromKey,
             toKey,
             ifMatchChecksum,
