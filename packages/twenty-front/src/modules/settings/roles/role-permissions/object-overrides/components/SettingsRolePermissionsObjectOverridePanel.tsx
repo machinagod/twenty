@@ -1,5 +1,5 @@
 import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
-import { SettingsRolePermissionsObjectOverrideNewRuleButton } from '@/settings/roles/role-permissions/object-overrides/components/SettingsRolePermissionsObjectOverrideNewRuleButton';
+import { SettingsRolePermissionsObjectLevelRecordScopingSection } from '@/settings/roles/role-permissions/object-level-permissions/record-scoping/components/SettingsRolePermissionsObjectLevelRecordScopingSection';
 import { SettingsRolePermissionsObjectOverrideOperationRow } from '@/settings/roles/role-permissions/object-overrides/components/SettingsRolePermissionsObjectOverrideOperationRow';
 import { SettingsRolePermissionsObjectOverrideRuleRow } from '@/settings/roles/role-permissions/object-overrides/components/SettingsRolePermissionsObjectOverrideRuleRow';
 import { type SettingsRoleObjectPermissionKey } from '@/settings/roles/role-permissions/object-overrides/constants/SettingsRoleObjectPermissionIconConfig';
@@ -9,12 +9,10 @@ import { useObjectDisabledOperations } from '@/settings/roles/role-permissions/o
 import { useSettingsRoleObjectOverrides } from '@/settings/roles/role-permissions/object-overrides/hooks/useSettingsRoleObjectOverrides';
 import { getObjectOperations } from '@/settings/roles/role-permissions/object-overrides/utils/getObjectOperations';
 import { getObjectRowLevelPermissionRules } from '@/settings/roles/role-permissions/object-overrides/utils/getObjectRowLevelPermissionRules';
-import { hasObjectFieldRestriction } from '@/settings/roles/role-permissions/object-overrides/utils/hasObjectFieldRestriction';
 import { getRecordsGrantOperations } from '@/settings/roles/role-permissions/object-overrides/utils/getRecordsGrantOperations';
 import { settingsDraftRoleFamilyState } from '@/settings/roles/states/settingsDraftRoleFamilyState';
 import { TableBody } from '@/ui/layout/table/components/TableBody';
 import { TableHeader } from '@/ui/layout/table/components/TableHeader';
-import { TableFooter } from '@/ui/layout/table/components/TableFooter';
 import { TableRow } from '@/ui/layout/table/components/TableRow';
 import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
 import { styled } from '@linaria/react';
@@ -41,10 +39,6 @@ const StyledPanelSections = styled.div`
 
 const StyledAllRecordsHeader = styled.div`
   padding-top: ${themeCssVariables.spacing[2]};
-`;
-
-const StyledNewRuleFooter = styled.div`
-  padding-bottom: ${themeCssVariables.spacing[2]};
 `;
 
 type SettingsRolePermissionsObjectOverridePanelProps = {
@@ -84,15 +78,6 @@ export const SettingsRolePermissionsObjectOverridePanel = ({
   });
 
   const objectLabelPlural = objectMetadataItem.labelPlural.toLocaleLowerCase();
-
-  const hasFullObjectAccess =
-    SETTINGS_ROLE_OBJECT_PERMISSION_KEYS.every(
-      (key) => disabledOperations.includes(key) || operations.includes(key),
-    ) &&
-    !hasObjectFieldRestriction({
-      role: settingsDraftRole,
-      objectMetadataId: objectMetadataItem.id,
-    });
 
   const getRuleOnlyHint = (operation: SettingsRoleObjectPermissionKey) => {
     const ruleCount = rules.filter(({ rule }) =>
@@ -178,10 +163,8 @@ export const SettingsRolePermissionsObjectOverridePanel = ({
                 })}
               </TableBody>
             </div>
-            {(rules.length > 0 || isEditable) && (
+            {rules.length > 0 && (
               <div>
-                {rules.length > 0 && (
-                  <>
                     <TableRow
                       gridTemplateColumns={
                         OBJECT_OVERRIDE_PANEL_GRID_TEMPLATE_COLUMNS
@@ -205,20 +188,13 @@ export const SettingsRolePermissionsObjectOverridePanel = ({
                     </TableBody>
                   </>
                 )}
-                {isEditable && (
-                  <StyledNewRuleFooter>
-                    <TableFooter>
-                      <SettingsRolePermissionsObjectOverrideNewRuleButton
-                        roleId={roleId}
-                        objectMetadataItem={objectMetadataItem}
-                        hasFullObjectAccess={hasFullObjectAccess}
-                      />
-                    </TableFooter>
-                  </StyledNewRuleFooter>
-                )}
               </div>
             )}
           </StyledPanelSections>
+          <SettingsRolePermissionsObjectLevelRecordScopingSection
+            objectMetadataItem={objectMetadataItem}
+            roleId={roleId}
+          />
         </Card.Content>
       </Card.Root>
     </StyledPanel>

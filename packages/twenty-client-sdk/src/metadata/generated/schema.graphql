@@ -2255,6 +2255,11 @@ input DeleteOneObjectInput {
   id: UUID!
 }
 
+input DeleteRecordScopingRuleInput {
+  objectMetadataId: UUID!
+  roleId: UUID!
+}
+
 type DeleteSso {
   identityProviderId: UUID!
 }
@@ -3916,6 +3921,7 @@ type Mutation {
   deleteOneRole(roleId: UUID!): String!
   deletePublicDomain(domain: String!): Boolean!
   deleteQueuedChatMessage(messageId: UUID!): Boolean!
+  deleteRecordScopingRule(input: DeleteRecordScopingRuleInput!): RecordScopingRule!
   deleteRelatedRecordPath(id: UUID!): RelatedRecordPath!
   deleteSSOIdentityProvider(input: DeleteSsoInput!): DeleteSso!
   deleteSkill(id: UUID!): Skill!
@@ -4127,6 +4133,7 @@ type Mutation {
   upsertFieldsWidget(input: UpsertFieldsWidgetInput!): View!
   upsertObjectPermissions(upsertObjectPermissionsInput: UpsertObjectPermissionsInput!): [ObjectPermission!]!
   upsertPermissionFlags(upsertPermissionFlagsInput: UpsertPermissionFlagsInput!): [RolePermissionFlag!]!
+  upsertRecordScopingRule(input: UpsertRecordScopingRuleInput!): RecordScopingRule!
   upsertRowLevelPermissionRules(input: UpsertRowLevelPermissionRulesInput!): UpsertRowLevelPermissionRulesResult!
   upsertViewWidget(input: UpsertViewWidgetInput!): View!
   upsertWebPushSubscription(input: UpsertWebPushSubscriptionInput!): Boolean!
@@ -4928,6 +4935,7 @@ type Query {
   publicMarketplaceAppDetail(universalIdentifier: String!): MarketplaceAppDetail!
   publicMarketplaceApps: [MarketplaceApp!]!
   recordPermissions(targets: [RecordTargetInput!]!): [RecordPermissionsResult!]!
+  recordScopingRules(roleId: UUID!): [RecordScopingRule!]!
   recordSharing(target: RecordTargetInput!): RecordSharingDTO!
   relatedRecordPaths: [RelatedRecordPath!]!
   rolesBypassingChannelVisibility: RolesBypassingChannelVisibility!
@@ -4980,6 +4988,44 @@ type RecordPermissionsResult {
   objectMetadataId: UUID!
   permissions: RecordPermissionsDTO!
   recordId: UUID!
+}
+
+type RecordScopingCondition {
+  column: String!
+  currentWorkspaceMemberField: String
+  operator: String!
+  relatedRecords: RecordScopingRelatedRecords
+  staticValue: JSON
+}
+
+input RecordScopingConditionInput {
+  column: String!
+  currentWorkspaceMemberField: String
+  operator: String!
+  relatedRecords: RecordScopingRelatedRecordsInput
+  staticValue: JSON
+}
+
+type RecordScopingRelatedRecords {
+  conditions: [RecordScopingCondition!]!
+  logicalOperator: String!
+  matchColumn: String
+  objectMetadataId: UUID!
+}
+
+input RecordScopingRelatedRecordsInput {
+  conditions: [RecordScopingConditionInput!]!
+  logicalOperator: String!
+  matchColumn: String
+  objectMetadataId: UUID!
+}
+
+type RecordScopingRule {
+  conditions: [RecordScopingCondition!]!
+  id: UUID!
+  logicalOperator: String!
+  objectMetadataId: UUID!
+  roleId: UUID!
 }
 
 enum RecordShareAccessLevel {
@@ -6492,6 +6538,13 @@ input UpsertObjectPermissionsInput {
 
 input UpsertPermissionFlagsInput {
   permissionFlagKeys: [String!]!
+  roleId: UUID!
+}
+
+input UpsertRecordScopingRuleInput {
+  conditions: [RecordScopingConditionInput!]!
+  logicalOperator: String!
+  objectMetadataId: UUID!
   roleId: UUID!
 }
 
