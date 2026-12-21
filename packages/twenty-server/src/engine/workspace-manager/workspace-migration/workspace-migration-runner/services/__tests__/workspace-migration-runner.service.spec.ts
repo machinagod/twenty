@@ -9,8 +9,9 @@ import { type WorkspaceCacheService } from 'src/engine/workspace-cache/services/
 import { type WorkspaceMigration } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/types/workspace-migration.type';
 import { WorkspaceMigrationRunnerException } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/exceptions/workspace-migration-runner.exception';
 import { type WorkspaceMigrationRunnerActionHandlerRegistryService } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/registry/workspace-migration-runner-action-handler-registry.service';
-import { type DeferredWorkspaceMigrationActionRunnerService } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/services/deferred-workspace-migration-action-runner.service';
-import { type InFlightDeferredWorkspaceMigrationActionsService } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/services/in-flight-deferred-workspace-migration-actions.service';
+import { type DeferredWorkspaceOperationRunnerService } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/services/deferred-workspace-operation-runner.service';
+import { type FieldMetadataOptionEnumSchemaService } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/services/field-metadata-option-enum-schema.service';
+import { type InFlightDeferredWorkspaceOperationsService } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/services/in-flight-deferred-workspace-operations.service';
 import { WorkspaceMigrationRunnerService } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/services/workspace-migration-runner.service';
 import { terminatePostgresBackend } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/utils/terminate-postgres-backend.util';
 
@@ -116,12 +117,17 @@ describe('WorkspaceMigrationRunnerService', () => {
       {
         get: jest.fn().mockReturnValue(false),
       } as unknown as TwentyConfigService,
-      {} as DeferredWorkspaceMigrationActionRunnerService,
+      {} as DeferredWorkspaceOperationRunnerService,
       {
-        throwIfSchemaAffectingActionsAreInProgress: jest
+        throwIfSchemaAffectingOperationsAreInProgress: jest
           .fn()
           .mockResolvedValue(undefined),
-      } as unknown as InFlightDeferredWorkspaceMigrationActionsService,
+      } as unknown as InFlightDeferredWorkspaceOperationsService,
+      {
+        applyEnumChangesOfFieldsWithoutFieldAction: jest
+          .fn()
+          .mockResolvedValue(undefined),
+      } as unknown as FieldMetadataOptionEnumSchemaService,
     );
 
   const runFailingMigration = () =>
