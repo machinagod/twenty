@@ -142,11 +142,13 @@ stop_worker() {
   local deployments deployment_id
 
   deployments=$(graphql \
-    'query deployments($input: DeploymentListInput!) { deployments(input: $input, first: 1) { edges { node { id } } } }' \
+    'query deployments($input: DeploymentListInput!) { deployments(input: $input, first: 10) { edges { node { id status } } } }' \
     "$(jq -n --arg projectId "$PROJECT_ID" --arg serviceId "$WORKER_SERVICE_ID" \
       --arg environmentId "$ENVIRONMENT_ID" \
-      '{input: {projectId: $projectId, serviceId: $serviceId, environmentId: $environmentId, status: {successfulOnly: true}}}')")
-  deployment_id=$(jq -r '.deployments.edges[0].node.id // empty' <<<"$deployments")
+      '{input: {projectId: $projectId, serviceId: $serviceId, environmentId: $environmentId}}')")
+  # Railway's DeploymentStatusInput no longer has successfulOnly, so filter here:
+  # the newest deployment that is running (SUCCESS) is the one to stop.
+  deployment_id=$(jq -r '[.deployments.edges[].node | select(.status == "SUCCESS")][0].id // empty' <<<"$deployments")
 
   if [ -z "$deployment_id" ]; then
     log "worker has no active deployment, nothing to stop"

@@ -39,7 +39,7 @@ case "$query" in
     echo "{\"data\":{\"project\":{\"services\":{\"edges\":[{\"node\":{\"id\":\"server-1\",\"name\":\"Twenty\"}},{\"node\":{\"id\":\"worker-1\",\"name\":\"${STUB_WORKER_NAME:-Twenty Worker}\"}}]}}}}" ;;
   *"deployments(input"*)
     echo "deployments $(jq -r '.input.serviceId' <<<"$variables")" >>"$STUB_DIR/calls"
-    echo '{"data":{"deployments":{"edges":[{"node":{"id":"worker-deployment-old"}}]}}}' ;;
+    echo '{"data":{"deployments":{"edges":[{"node":{"id":"worker-deployment-failed","status":"FAILED"}},{"node":{"id":"worker-deployment-old","status":"SUCCESS"}}]}}}' ;;
   *deploymentStop*)
     echo "deploymentStop $(jq -r '.id' <<<"$variables")" >>"$STUB_DIR/calls"
     echo '{"data":{"deploymentStop":true}}' ;;
