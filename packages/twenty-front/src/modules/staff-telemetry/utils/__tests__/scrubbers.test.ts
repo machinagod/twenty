@@ -1,0 +1,296 @@
+import { type CaptureResult } from 'posthog-js';
+
+import { maskReplayAttribute } from '@/staff-telemetry/utils/maskReplayAttribute';
+import { redactEmails } from '@/staff-telemetry/utils/redactEmails';
+import { scrubCapturedNetworkRequest } from '@/staff-telemetry/utils/scrubCapturedNetworkRequest';
+import { scrubCaptureResult } from '@/staff-telemetry/utils/scrubCaptureResult';
+import {
+  scrubElements,
+  scrubElementsChain,
+} from '@/staff-telemetry/utils/scrubElements';
+import { scrubPath } from '@/staff-telemetry/utils/scrubPath';
+import { scrubUrl } from '@/staff-telemetry/utils/scrubUrl';
+
+const ORIGIN = window.location.origin;
+
+const capture = (
+  properties: Record<string, unknown>,
+  extra: Partial<CaptureResult> = {},
+) =>
+  scrubCaptureResult({
+    uuid: 'uuid',
+    event: '$autocapture',
+    properties,
+    ...extra,
+  });
+
+describe('redactEmails', () => {
+  it('should redact plain and URL encoded addresses', () => {
+    expect(redactEmails('a ana.silva+x@hotel.co.pt b')).toBe('a redacted b');
+    expect(redactEmails('/p/ana%40hotel.pt')).toBe('/p/redacted');
+  });
+});
+
+describe('scrubPath and scrubUrl', () => {
+  it('should survive a malformed encoding', () => {
+    expect(scrubPath('/a%E0%A4%A')).toBe('/a%E0%A4%A');
+  });
+
+  it('should drop query, fragment, addresses and invite secrets', () => {
+    expect(scrubPath('/objects/people?filter=Ana#x')).toBe('/objects/people');
+    expect(scrubPath('/invite/abc123')).toBe('/invite/redacted');
+    expect(scrubPath('/reset-password/tok')).toBe('/reset-password/redacted');
+    expect(scrubUrl(`${ORIGIN}/a/ana%40hotel.pt?q=1#h`)).toBe(
+      `${ORIGIN}/a/redacted`,
+    );
+    expect(scrubUrl('/rest/people?email=a@b.pt')).toBe('/rest/people');
+  });
+
+  it('should keep only the origin of third party URLs', () => {
+    expect(scrubUrl('https://twenty-icons.com/customer.pt')).toBe(
+      'https://twenty-icons.com',
+    );
+    expect(scrubUrl('mailto:ana@hotel.pt?subject=x')).toBe('mailto:');
+    expect(scrubUrl('http://[')).toBe('redacted');
+    expect(scrubUrl('$direct?x')).toBe('$direct');
+  });
+});
+
+describe('scrubElements', () => {
+  it('should keep ids without addresses and non text values', () => {
+    expect(scrubElements([{ attr_id: 'save', nth_child: 2 }])).toEqual([
+      { attr_id: 'save', nth_child: 2 },
+    ]);
+    expect(scrubElementsChain('span.a@b.pt;button:attr_id="save"')).toBe(
+      'redacted;button:attr_id="save"',
+    );
+    expect(scrubElementsChain('')).toBe('');
+  });
+
+  it('should keep only safe element attributes', () => {
+    expect(
+      scrubElements([
+        {
+          tag_name: 'a',
+          $el_text: 'Hotel Sol',
+          attr__class: 'row',
+          attr__href: '/object/person/1',
+          'attr__aria-label': 'Ana',
+          attr_id: 'ana@hotel.pt',
+        },
+        'not an element',
+      ]),
+    ).toEqual([{ tag_name: 'a', attr__class: 'row' }]);
+  });
+
+  it('should filter the string chain, including quoted separators', () => {
+    expect(
+      scrubElementsChain(
+        'a.row:text="Sol; Lda"attr__class="row"href="/x"attr__title="A\\"B";div:nth-child="1";span',
+      ),
+    ).toBe('a.row:attr__class="row";div:nth-child="1";span');
+  });
+});
+
+describe('scrubCaptureResult', () => {
+  it('should remove text, titles and query strings', () => {
+    const { properties } = capture({
+      $title: 'Hotel Sol',
+      title: 'Hotel Sol',
+      $el_text: 'Ana',
+      $current_url: `${ORIGIN}/objects/people?filter=Ana`,
+      $pathname: '/objects/people',
+      $referrer: '$direct',
+      $external_click_url: 'https://hotel.pt/a?b=1',
+      $elements: [{ tag_name: 'div', attr__title: 'Ana' }],
+      $elements_chain: 'div:attr__title="Ana"',
+      note: 'write to ana@hotel.pt',
+      nested: [{ url: '/a?b=1' }],
+      count: 2,
+      distinct_id: 'staff:me@higitotal.pt',
+    });
+
+    expect(properties).toEqual({
+      $current_url: `${ORIGIN}/objects/people`,
+      $pathname: '/objects/people',
+      $referrer: '$direct',
+      $external_click_url: 'https://hotel.pt',
+      $elements: [{ tag_name: 'div' }],
+      $elements_chain: 'div:',
+      note: 'write to redacted',
+      nested: [{ url: '/a' }],
+      count: 2,
+      distinct_id: 'staff:me@higitotal.pt',
+    });
+  });
+
+  it('should keep the employee identity and scrub initial URLs', () => {
+    const result = capture(
+      { $set: { email: 'me@higitotal.pt', name: 'Me' } },
+      {
+        $set: { email: 'me@higitotal.pt' },
+        $set_once: { $initial_current_url: `${ORIGIN}/a?b=1` },
+      },
+    );
+
+    expect(result.properties.$set).toEqual({
+      email: 'me@higitotal.pt',
+      name: 'Me',
+    });
+    expect(result.$set).toEqual({ email: 'me@higitotal.pt' });
+    expect(result.$set_once).toEqual({
+      $initial_current_url: `${ORIGIN}/a`,
+    });
+  });
+
+  it('should merge heatmap keys that only differ by query', () => {
+    const { properties } = capture({
+      $heatmap_data: { [`${ORIGIN}/a?q=1`]: [1], [`${ORIGIN}/a?q=2`]: [2] },
+    });
+
+    expect(properties.$heatmap_data).toEqual({ [`${ORIGIN}/a`]: [1, 2] });
+  });
+
+  it('should withhold a rewrapped GraphQL error naming a record', () => {
+    const graphqlError = { message: 'Duplicate company Hotel Sol' };
+    const rewrapped = new Error(graphqlError.message);
+    const { properties } = capture({
+      $exception_list: [
+        {
+          type: rewrapped.name,
+          value: rewrapped.message,
+          mechanism: { type: 'generic', handled: true },
+          stacktrace: {
+            type: 'raw',
+            frames: [
+              { filename: `${ORIGIN}/assets/a.js?v=1#x`, function: 'save' },
+            ],
+          },
+        },
+        { type: 'CombinedGraphQLErrors', value: 'Hotel Sol' },
+        // handleAppError renames errors to their message
+        { type: 'Hotel Sol already exists', value: 'Hotel Sol already exists' },
+        'Hotel Sol',
+      ],
+    });
+
+    expect(properties.$exception_list).toEqual([
+      {
+        type: 'Error',
+        value: 'message withheld',
+        mechanism: { type: 'generic', handled: true },
+        stacktrace: {
+          type: 'raw',
+          frames: [{ filename: `${ORIGIN}/assets/a.js`, function: 'save' }],
+        },
+      },
+      { type: 'CombinedGraphQLErrors', value: 'message withheld' },
+      { type: 'Error', value: 'message withheld' },
+      {},
+    ]);
+    expect(JSON.stringify(properties)).not.toContain('Hotel Sol');
+  });
+
+  it.each(['TypeError', 'ReferenceError', 'RangeError'])(
+    'should keep a scrubbed %s message',
+    (type) => {
+      const { properties } = capture({
+        $exception_list: [
+          {
+            type,
+            value:
+              "can't read 'x' of ana@hotel.pt at https://a.pt/b?q=Sol#h and /c?d=1",
+          },
+        ],
+      });
+
+      expect(properties.$exception_list).toEqual([
+        {
+          type,
+          value: "can't read 'x' of redacted at https://a.pt/b and /c",
+        },
+      ]);
+    },
+  );
+
+  it('should apply the same rule to flat exception properties', () => {
+    const { properties } = capture({
+      $exception_types: ['TypeError', 'Error'],
+      $exception_values: ['x is undefined', 'Hotel Sol'],
+      $exception_type: 'Error',
+      $exception_message: 'Hotel Sol',
+      $exception_steps: [{ message: 'Hotel Sol' }],
+      $exception_fingerprint: 'Hotel Sol',
+    });
+
+    expect(properties).toEqual({
+      $exception_types: ['TypeError', 'Error'],
+      $exception_values: ['x is undefined', 'message withheld'],
+      $exception_type: 'Error',
+      $exception_message: 'message withheld',
+    });
+  });
+
+  it('should withhold flat messages without a type', () => {
+    expect(
+      capture({ $exception_values: 'Hotel Sol' }).properties.$exception_values,
+    ).toEqual(['message withheld']);
+  });
+
+  it('should leave replay data to the replay masking', () => {
+    const snapshot = [{ data: 'a@b.pt' }];
+
+    expect(capture({ $snapshot_data: snapshot }).properties).toEqual({
+      $snapshot_data: snapshot,
+    });
+  });
+});
+
+describe('maskReplayAttribute', () => {
+  it('should mask attributes that can carry customer data', () => {
+    for (const name of ['title', 'aria-label', 'alt', 'href', 'value', 'src']) {
+      expect(maskReplayAttribute(name, 'Hotel Sol')).toBe('');
+    }
+
+    for (const name of ['data-value', 'rr_src', 'rr_dataURL', 'content']) {
+      expect(maskReplayAttribute(name, 'Hotel Sol')).toBe('');
+    }
+    expect(
+      maskReplayAttribute('href', '/a', document.createElement('link')),
+    ).toBe('');
+  });
+
+  it('should keep what the replay needs to draw the page', () => {
+    expect(maskReplayAttribute('class', 'row')).toBe('row');
+    expect(maskReplayAttribute('rr_width', '10px')).toBe('10px');
+    expect(maskReplayAttribute('data-state', 'open')).toBe('open');
+    expect(maskReplayAttribute('id', 'ana@hotel.pt')).toBe('redacted');
+    expect(
+      maskReplayAttribute(
+        'style',
+        'width: 1px; background: url("https://x.pt/a(1).png")',
+      ),
+    ).toBe('width: 1px; background: none');
+    const stylesheet = document.createElement('link');
+    stylesheet.setAttribute('rel', 'stylesheet');
+
+    expect(
+      maskReplayAttribute('href', `${ORIGIN}/assets/a.css?v=1`, stylesheet),
+    ).toBe(`${ORIGIN}/assets/a.css`);
+  });
+});
+
+describe('scrubCapturedNetworkRequest', () => {
+  it('should drop headers, bodies and query strings', () => {
+    expect(
+      scrubCapturedNetworkRequest({
+        name: `${ORIGIN}/graphql?token=1`,
+        requestHeaders: { authorization: 'x' },
+        requestBody: 'x',
+        responseHeaders: {},
+        responseBody: 'x',
+        duration: 1,
+      } as never),
+    ).toEqual({ name: `${ORIGIN}/graphql`, duration: 1 });
+  });
+});

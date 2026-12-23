@@ -21,6 +21,7 @@ import { isSessionSupersededGraphQLError } from '@/apollo/utils/isSessionSuperse
 import { isUnauthenticatedGraphQLError } from '@/apollo/utils/isUnauthenticatedGraphQLError';
 import { loggerLink } from '@/apollo/utils/loggerLink';
 import { StreamingRestLink } from '@/apollo/utils/streamingRestLink';
+import { createStaffTelemetryApolloLink } from '@/staff-telemetry/utils/createStaffTelemetryApolloLink';
 import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import {
@@ -299,6 +300,7 @@ export class ApolloFactory implements ApolloManager {
         authLink,
         ...(extraLinks || []),
         ...(isDebugMode ? [logger] : []),
+        createStaffTelemetryApolloLink(),
         retryLink,
         streamingRestLink,
         restLink,

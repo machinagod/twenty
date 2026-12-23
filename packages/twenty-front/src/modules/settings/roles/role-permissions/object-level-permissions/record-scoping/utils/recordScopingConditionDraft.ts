@@ -3,6 +3,7 @@ import {
   type RecordScopingConditionDraft,
   type RecordScopingOperator,
 } from '@/settings/roles/role-permissions/object-level-permissions/record-scoping/types/RecordScopingConditionDraft';
+import { doNotTranslate } from 'twenty-shared/i18n';
 import { isDefined, isValidUuid } from 'twenty-shared/utils';
 import { v4 } from 'uuid';
 
@@ -130,7 +131,7 @@ export const toRelatedRecordScopingConditionDraft = (
     staticValue: '',
     related: {
       objectMetadataId: targetObjectMetadataId,
-      logicalOperator: 'AND',
+      logicalOperator: doNotTranslate('AND'),
       conditions: isDefined(defaultColumn)
         ? [createRecordScopingConditionDraft(defaultColumn)]
         : [],
@@ -282,7 +283,9 @@ export const fromRecordScopingCondition = (
       related: {
         objectMetadataId: condition.relatedRecords.objectMetadataId,
         logicalOperator:
-          condition.relatedRecords.logicalOperator === 'OR' ? 'OR' : 'AND',
+          condition.relatedRecords.logicalOperator === 'OR'
+            ? doNotTranslate('OR')
+            : doNotTranslate('AND'),
         conditions: condition.relatedRecords.conditions.map(
           fromRecordScopingCondition,
         ),
