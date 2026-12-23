@@ -1,6 +1,5 @@
 import { isString } from '@sniptt/guards';
 import { type CaptureResult } from 'posthog-js';
-import { doNotTranslate } from 'twenty-shared/i18n';
 import { isPlainObject } from 'twenty-shared/utils';
 
 import { redactEmails } from '@/staff-telemetry/utils/redactEmails';
@@ -8,6 +7,10 @@ import {
   scrubElements,
   scrubElementsChain,
 } from '@/staff-telemetry/utils/scrubElements';
+import {
+  scrubExceptionMessage,
+  scrubExceptionType,
+} from '@/staff-telemetry/utils/scrubExceptionText';
 import { scrubUrl } from '@/staff-telemetry/utils/scrubUrl';
 
 const DROPPED_KEYS = new Set([
@@ -16,6 +19,8 @@ const DROPPED_KEYS = new Set([
   'title',
   '$selected_content',
   '$dead_click_text',
+  '$exception_steps',
+  '$exception_fingerprint',
 ]);
 
 const UNTOUCHED_KEYS = new Set([
@@ -69,11 +74,52 @@ const scrubValue = (value: unknown, key: string): unknown => {
   return value;
 };
 
-// GraphQL error messages quote the offending record, so they never leave
-const scrubException = (exception: unknown) =>
-  isPlainObject(exception) && exception.type === 'CombinedGraphQLErrors'
-    ? { ...exception, value: doNotTranslate('GraphQL error') }
-    : exception;
+const scrubException = (exception: unknown) => {
+  if (!isPlainObject(exception)) {
+    return {};
+  }
+
+  const { type, value, ...rest } = exception as Record<string, unknown>;
+
+  return {
+    ...scrubProperties(rest),
+    type: scrubExceptionType(type),
+    value: scrubExceptionMessage(value, type),
+  };
+};
+
+// Flat copies of the exception list, which posthog derives from it
+const scrubExceptionCopy = (
+  key: string,
+  value: unknown,
+  properties: Record<string, unknown>,
+): unknown => {
+  const values = Array.isArray(value) ? value : [value];
+  const types = [properties.$exception_types].flat();
+
+  switch (key) {
+    case '$exception_list':
+      return values.map(scrubException);
+    case '$exception_types':
+      return values.map(scrubExceptionType);
+    case '$exception_type':
+      return scrubExceptionType(value);
+    case '$exception_values':
+      return values.map((message, index) =>
+        scrubExceptionMessage(message, types[index]),
+      );
+    default:
+      return scrubExceptionMessage(value, properties.$exception_type);
+  }
+};
+
+const EXCEPTION_KEYS = new Set([
+  '$exception_list',
+  '$exception_types',
+  '$exception_type',
+  '$exception_values',
+  '$exception_message',
+]);
 
 const scrubProperties = (
   properties: object,
@@ -102,8 +148,15 @@ const scrubProperties = (
           return [key, scrubHeatmapData(value)];
         }
 
-        if (key === '$exception_list' && Array.isArray(value)) {
-          return [key, scrubValue(value.map(scrubException), key)];
+        if (EXCEPTION_KEYS.has(key)) {
+          return [
+            key,
+            scrubExceptionCopy(
+              key,
+              value,
+              properties as Record<string, unknown>,
+            ),
+          ];
         }
 
         return [key, scrubValue(value, key)];
