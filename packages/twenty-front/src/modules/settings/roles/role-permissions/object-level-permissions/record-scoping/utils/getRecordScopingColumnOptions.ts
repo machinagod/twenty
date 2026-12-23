@@ -2,6 +2,7 @@ import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/Enriche
 import { type RecordScopingColumnOption } from '@/settings/roles/role-permissions/object-level-permissions/record-scoping/types/RecordScopingColumnOption';
 import { getRecordScopingColumnKey } from '@/settings/roles/role-permissions/object-level-permissions/record-scoping/utils/recordScopingConditionDraft';
 import { t } from '@lingui/core/macro';
+import { doNotTranslate } from 'twenty-shared/i18n';
 import { FieldMetadataType, RelationType } from 'twenty-shared/types';
 
 const SCALAR_VALUE_KINDS: Partial<
@@ -36,7 +37,7 @@ export const getRecordScopingColumnOptions = (
       field.type === FieldMetadataType.RELATION &&
       field.relation?.type === RelationType.MANY_TO_ONE
     ) {
-      const column = `${field.name}Id`;
+      const column = doNotTranslate(`${field.name}Id`);
 
       options.push({
         key: column,
@@ -68,7 +69,7 @@ export const getRecordScopingColumnOptions = (
         continue;
       }
 
-      const matchColumn = `${inverseField.name}Id`;
+      const matchColumn = doNotTranslate(`${inverseField.name}Id`);
       const fieldLabel = field.label;
 
       options.push({
