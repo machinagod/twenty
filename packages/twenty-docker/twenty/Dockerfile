@@ -102,12 +102,16 @@ FROM node-base AS twenty-server
 # CVE-2026-14456/14457/18798/54874/63072/63075/63076). Node bundles its own
 # OpenSSL, but psql/curl link these system libs, so the upgrade hardens
 # runtime TLS and clears the scanner. libexpat 2.8.5-r0 clears CVE-2026-93990.
+# OpenSSL 3.5.10-r0 and BusyBox 1.37.0-r35 clear later high-severity CVEs.
 RUN apk add --no-cache \
     'curl>=8.22.0-r0' \
     'libexpat>=2.8.5-r0' \
     'nghttp2-libs>=1.69.0-r0' \
-    'libcrypto3>=3.5.8-r0' \
-    'libssl3>=3.5.8-r0' \
+    'libcrypto3>=3.5.10-r0' \
+    'libssl3>=3.5.10-r0' \
+    'busybox>=1.37.0-r35' \
+    'busybox-binsh>=1.37.0-r35' \
+    'ssl_client>=1.37.0-r35' \
     'postgresql18-client>=18.7-r0' \
     'zlib>=1.4-r0' \
     'jq>=1.8.2-r0'
@@ -247,8 +251,11 @@ RUN tar -C / -Jxpf /tmp/s6-overlay-noarch.tar.xz \
 RUN apk add --no-cache \
     postgresql18 postgresql18-contrib \
     redis \
-    'libcrypto3>=3.5.8-r0' \
-    'libssl3>=3.5.8-r0' \
+    'libcrypto3>=3.5.10-r0' \
+    'libssl3>=3.5.10-r0' \
+    'busybox>=1.37.0-r35' \
+    'busybox-binsh>=1.37.0-r35' \
+    'ssl_client>=1.37.0-r35' \
     'libexpat>=2.8.5-r0' \
     'curl>=8.22.0-r0' 'jq>=1.8.2-r0' su-exec
 
