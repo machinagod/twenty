@@ -164,7 +164,12 @@ describe('scrubCaptureResult', () => {
           stacktrace: {
             type: 'raw',
             frames: [
-              { filename: `${ORIGIN}/assets/a.js?v=1#x`, function: 'save' },
+              {
+                filename: `${ORIGIN}/assets/a.js?v=1#x`,
+                function: 'save',
+                lineno: 3,
+                colno: 7,
+              },
             ],
           },
         },
@@ -182,14 +187,72 @@ describe('scrubCaptureResult', () => {
         mechanism: { type: 'generic', handled: true },
         stacktrace: {
           type: 'raw',
-          frames: [{ filename: `${ORIGIN}/assets/a.js`, function: 'save' }],
+          frames: [
+            {
+              filename: `${ORIGIN}/assets/a.js`,
+              function: 'save',
+              lineno: 3,
+              colno: 7,
+            },
+          ],
         },
       },
       { type: 'CombinedGraphQLErrors', value: 'message withheld' },
       { type: 'Error', value: 'message withheld' },
-      {},
     ]);
     expect(JSON.stringify(properties)).not.toContain('Hotel Sol');
+  });
+
+  it('should drop frames parsed out of a multi-line message', () => {
+    const real = {
+      filename: `${ORIGIN}/assets/a.js?v=1`,
+      function: 'ana@hotel.pt',
+      lineno: 3,
+      colno: 7,
+      in_app: true,
+    };
+    const { properties } = capture({
+      $exception_list: [
+        {
+          type: 'Error',
+          value: 'Duplicate\n    at Hotel Sol (Hotel:1:2)\n    at Acme Lda',
+          module: 'Hotel Sol',
+          stacktrace: {
+            type: 'raw',
+            frames: [
+              { filename: 'Hotel', function: 'Hotel Sol', lineno: 1, colno: 2 },
+              { filename: 'Acme Lda', function: '?' },
+              { filename: 'Acme Lda', lineno: 4 },
+              'Hotel Sol',
+              // left in `stack` by an error whose message was reassigned
+              { filename: 'Hotel:', function: 'eval', lineno: 1, colno: 2 },
+              real,
+            ],
+          },
+        },
+        { type: 'Error', value: 'x', stacktrace: { frames: 'Hotel Sol' } },
+        { type: 'Error', value: 1, stacktrace: 'Hotel Sol' },
+      ],
+    });
+
+    expect(properties.$exception_list).toEqual([
+      {
+        type: 'Error',
+        value: 'message withheld',
+        stacktrace: {
+          type: 'raw',
+          frames: [
+            {
+              ...real,
+              filename: `${ORIGIN}/assets/a.js`,
+              function: 'redacted',
+            },
+          ],
+        },
+      },
+      { type: 'Error', value: 'message withheld' },
+      { type: 'Error', value: 'message withheld' },
+    ]);
   });
 
   it.each([
