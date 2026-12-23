@@ -1,0 +1,20 @@
+import { isDefined } from 'twenty-shared/utils';
+
+import { instrumentStaffFetch } from '@/staff-telemetry/services/instrumentStaffFetch';
+import { staffTelemetry } from '@/staff-telemetry/services/staffTelemetry';
+import { getBrowserStaffTelemetryConfig } from '@/staff-telemetry/utils/getBrowserStaffTelemetryConfig';
+import { REACT_APP_SERVER_BASE_URL } from '~/config';
+
+// Before the first render, so that clients holding on to fetch get the wrapper
+export const initializeStaffTelemetry = () => {
+  if (!isDefined(getBrowserStaffTelemetryConfig())) {
+    return;
+  }
+
+  window.fetch = instrumentStaffFetch({
+    fetchFunction: window.fetch.bind(window),
+    apiOrigin: new URL(REACT_APP_SERVER_BASE_URL, window.location.origin)
+      .origin,
+    onFailure: staffTelemetry.captureRequestFailure,
+  });
+};

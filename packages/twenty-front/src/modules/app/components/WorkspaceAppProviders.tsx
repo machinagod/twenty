@@ -34,6 +34,7 @@ import { CompanyEnrichmentOnboardingEffect } from '@/onboarding/effect-component
 import { ApolloAdminProvider } from '@/settings/admin-panel/apollo/components/ApolloAdminProvider';
 import { EndTrialAfterPaymentMethodGater } from '@/settings/billing/components/EndTrialAfterPaymentMethodGater';
 import { SSEProvider } from '@/sse-db-event/components/SSEProvider';
+import { StaffTelemetryEffect } from '@/staff-telemetry/components/StaffTelemetryEffect';
 import { SupportChatEffect } from '@/support/components/SupportChatEffect';
 import { DialogManager } from '@/ui/feedback/dialog-manager/components/DialogManager';
 import { DialogComponentInstanceContext } from '@/ui/feedback/dialog-manager/contexts/DialogComponentInstanceContext';
@@ -100,6 +101,7 @@ export const WorkspaceAppProviders = () => {
                   <SupportChatEffect />
                   <InitializeQueryParamStateEffect />
                   <TrackPageViewEffect />
+                  <StaffTelemetryEffect />
                   <RequestFreshCaptchaTokenEffect />
                   <PageChangeEffect />
                   <CompanyEnrichmentOnboardingEffect />

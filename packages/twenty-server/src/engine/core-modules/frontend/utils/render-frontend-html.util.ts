@@ -4,6 +4,7 @@ import {
 } from 'twenty-shared/constants';
 import { type IframeMediaPermission } from 'twenty-shared/types';
 
+import { getStaffTelemetryFrontEnv } from 'src/engine/core-modules/frontend/utils/get-staff-telemetry-front-env.util';
 import { serializeJsonForHtmlScript } from 'src/engine/core-modules/frontend/utils/serialize-json-for-html-script.util';
 
 export const renderFrontendHtml = ({
@@ -18,7 +19,8 @@ export const renderFrontendHtml = ({
   template
     .replace(
       /<!-- BEGIN: Twenty Config -->[\s\S]*?<!-- END: Twenty Config -->/,
-      '<script id="twenty-env-config">window._env_ = {};</script>',
+      () =>
+        `<script id="twenty-env-config">window._env_ = ${serializeJsonForHtmlScript(getStaffTelemetryFrontEnv(process.env))};</script>`,
     )
     .replace(
       '</head>',

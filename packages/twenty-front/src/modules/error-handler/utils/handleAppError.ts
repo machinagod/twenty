@@ -3,6 +3,7 @@ import type * as SentryReact from '@sentry/react';
 import { checkIfItsAViteStaleChunkLazyLoadingError } from '@/error-handler/utils/checkIfItsAViteStaleChunkLazyLoadingError';
 import { isStaleChunkReloadCooldownActive } from '@/error-handler/utils/isStaleChunkReloadCooldownActive';
 import { storeStaleChunkReloadTimestamp } from '@/error-handler/utils/storeStaleChunkReloadTimestamp';
+import { staffTelemetry } from '@/staff-telemetry/services/staffTelemetry';
 import { type ErrorInfo } from 'react';
 import { type CustomError, isDefined } from 'twenty-shared/utils';
 import { reloadWindow } from '~/utils/reloadWindow';
@@ -50,6 +51,8 @@ export const handleAppError = ({
   error: Error | CustomError;
   errorInfo?: ErrorInfo;
 }) => {
+  staffTelemetry.captureException(error);
+
   const sentryImportPromise = import('@sentry/react');
   const captureAppErrorPromise = captureAppError({
     sentryImportPromise,
