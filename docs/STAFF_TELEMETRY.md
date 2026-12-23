@@ -24,8 +24,10 @@ The data shares the public store's PostHog project. Every event carries
 - Page views and leaves, clicks (without text), rage and dead clicks.
 - JavaScript exceptions, including those caught by error boundaries: type and
   stack. The message is replaced with `message withheld` unless the type is
-  `TypeError`, `ReferenceError` or `RangeError`; those lose email addresses and
-  URL query strings.
+  `TypeError`, `ReferenceError` or `RangeError` and the whole message matches one
+  of the engine templates in `utils/scrubExceptionText.ts` (property of
+  undefined or null, name not defined or not a function, access before
+  initialization, stack overflow).
 - `staff_request_failed`: method, path, status and duration of failed API calls,
   plus operation and code for GraphQL errors.
 - Masked session replay: all text and inputs, images, canvases, iframes and
@@ -42,8 +44,8 @@ script is loaded from PostHog.
 
 ## Known limits
 
-- A `TypeError`, `ReferenceError` or `RangeError` thrown by app code keeps its
-  message, record names included.
+- A message matching one of those templates is kept, so a single-word value
+  used as a property or variable name would be sent.
 - Every workspace member counts as staff, whatever their email domain.
 - URL paths keep record ids and custom object names. On our own origin that
   includes the path of every resource in the replay's network timing, so a file
