@@ -4,6 +4,7 @@ import { maskReplayAttribute } from '@/staff-telemetry/utils/maskReplayAttribute
 import { redactEmails } from '@/staff-telemetry/utils/redactEmails';
 import { scrubCapturedNetworkRequest } from '@/staff-telemetry/utils/scrubCapturedNetworkRequest';
 import { scrubCaptureResult } from '@/staff-telemetry/utils/scrubCaptureResult';
+import { scrubExceptionMessage } from '@/staff-telemetry/utils/scrubExceptionText';
 import {
   scrubElements,
   scrubElementsChain,
@@ -191,32 +192,49 @@ describe('scrubCaptureResult', () => {
     expect(JSON.stringify(properties)).not.toContain('Hotel Sol');
   });
 
-  it.each(['TypeError', 'ReferenceError', 'RangeError'])(
-    'should keep a scrubbed %s message',
-    (type) => {
-      const { properties } = capture({
-        $exception_list: [
-          {
-            type,
-            value:
-              "can't read 'x' of ana@hotel.pt at https://a.pt/b?q=Sol#h and /c?d=1",
-          },
-        ],
-      });
+  it.each([
+    "Cannot read properties of undefined (reading 'name')",
+    "Cannot set properties of null (setting '$value_1')",
+    'company is not defined',
+    'record.fields.map is not a function',
+    'items is not iterable',
+    'Foo is not a constructor',
+    "Cannot access 'value' before initialization",
+    'Maximum call stack size exceeded',
+    "undefined is not an object (evaluating 'a?.b.c')",
+    "null is not an object (evaluating 'record.name')",
+  ])('should keep the engine message %s', (message) => {
+    for (const type of ['TypeError', 'ReferenceError', 'RangeError']) {
+      expect(scrubExceptionMessage(message, type)).toBe(message);
+    }
 
-      expect(properties.$exception_list).toEqual([
-        {
-          type,
-          value: "can't read 'x' of redacted at https://a.pt/b and /c",
-        },
-      ]);
-    },
-  );
+    expect(scrubExceptionMessage(message, 'Error')).toBe('message withheld');
+  });
+
+  it.each([
+    "Cannot use 'in' operator to search for 'x' in Acme Lda",
+    "Cannot create property 'a' on string 'Acme Lda'",
+    'Invalid time value: Acme',
+    "Cannot read properties of undefined (reading 'Acme Lda')",
+    `Cannot read properties of undefined (reading '${'a'.repeat(62)}')`,
+    'Acme Lda is not a function',
+    'x is not a function at /a?q=Acme',
+    'ana@hotel.pt is not defined',
+    'undefined is not an object (evaluating \'a["Acme"]\')',
+    'Acme: Maximum call stack size exceeded',
+    'company is not defined\nAcme Lda',
+    'company is not defined\n',
+    undefined,
+  ])('should withhold the whole message %j', (message) => {
+    for (const type of ['TypeError', 'ReferenceError', 'RangeError']) {
+      expect(scrubExceptionMessage(message, type)).toBe('message withheld');
+    }
+  });
 
   it('should apply the same rule to flat exception properties', () => {
     const { properties } = capture({
       $exception_types: ['TypeError', 'Error'],
-      $exception_values: ['x is undefined', 'Hotel Sol'],
+      $exception_values: ['x is not defined', 'Hotel Sol'],
       $exception_type: 'Error',
       $exception_message: 'Hotel Sol',
       $exception_steps: [{ message: 'Hotel Sol' }],
@@ -225,7 +243,7 @@ describe('scrubCaptureResult', () => {
 
     expect(properties).toEqual({
       $exception_types: ['TypeError', 'Error'],
-      $exception_values: ['x is undefined', 'message withheld'],
+      $exception_values: ['x is not defined', 'message withheld'],
       $exception_type: 'Error',
       $exception_message: 'message withheld',
     });
