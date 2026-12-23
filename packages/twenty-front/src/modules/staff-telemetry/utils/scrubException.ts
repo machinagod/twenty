@@ -1,52 +1,70 @@
 import { isNumber, isString } from '@sniptt/guards';
-import { isPlainObject } from 'twenty-shared/utils';
+import { isDefined, isPlainObject } from 'twenty-shared/utils';
 
-import { redactEmails } from '@/staff-telemetry/utils/redactEmails';
 import {
   scrubExceptionMessage,
   scrubExceptionType,
 } from '@/staff-telemetry/utils/scrubExceptionText';
-import { scrubUrl } from '@/staff-telemetry/utils/scrubUrl';
 
 // posthog-js parses every line of `error.stack` as a frame, including the lines
-// of a multi-line message. Real frames carry a script URL, line and column that
-// the message does not spell out. The URL is required because `stack` keeps the
-// old lines when `message` is reassigned.
-const SCRIPT_URL_PATTERN = /^https?:\/\//;
+// of a message, which `stack` keeps even when `message` is reassigned. So a frame
+// is sent only when it points at one of our own scripts, rebuilt field by field.
+const SCRIPT_PATH_PATTERN = /\.m?js$/;
 
-const isRealFrame = (
-  frame: unknown,
-  message: string,
-): frame is Record<string, unknown> => {
-  if (!isPlainObject(frame)) {
-    return false;
+const FUNCTION_NAME_PATTERN = /^(?:(?:async|new) )?[\w$.<>\[\]]{1,100}$/;
+
+const getOwnScriptUrl = (filename: unknown): string | undefined => {
+  if (!isString(filename)) {
+    return undefined;
   }
 
-  const { filename, lineno, colno } = frame as Record<string, unknown>;
+  try {
+    const { origin, pathname } = new URL(filename);
 
-  return (
-    isString(filename) &&
-    SCRIPT_URL_PATTERN.test(filename) &&
-    isNumber(lineno) &&
-    isNumber(colno) &&
-    !message.includes(`${filename}:${lineno}:${colno}`)
-  );
+    return origin === window.location.origin &&
+      SCRIPT_PATH_PATTERN.test(pathname)
+      ? `${origin}${pathname}`
+      : undefined;
+  } catch {
+    return undefined;
+  }
 };
 
-const scrubFrame = (frame: Record<string, unknown>) =>
-  Object.fromEntries(
-    Object.entries(frame).map(([key, value]) => {
-      if (!isString(value)) {
-        return [key, value];
-      }
+const scrubFrame = (frame: unknown) => {
+  if (!isPlainObject(frame)) {
+    return undefined;
+  }
 
-      const isLocation = key === 'filename' || key === 'abs_path';
+  const {
+    platform,
+    filename,
+    function: functionName,
+    lineno,
+    colno,
+    in_app,
+    chunk_id,
+  } = frame as Record<string, unknown>;
+  const scriptUrl = getOwnScriptUrl(filename);
 
-      return [key, isLocation ? scrubUrl(value) : redactEmails(value)];
-    }),
-  );
+  if (!isDefined(scriptUrl) || !isNumber(lineno) || !isNumber(colno)) {
+    return undefined;
+  }
 
-const scrubStacktrace = (stacktrace: unknown, message: string) => {
+  return {
+    platform,
+    filename: scriptUrl,
+    function:
+      isString(functionName) && FUNCTION_NAME_PATTERN.test(functionName)
+        ? functionName
+        : '?',
+    lineno,
+    colno,
+    in_app,
+    ...(isDefined(chunk_id) && { chunk_id }),
+  };
+};
+
+const scrubStacktrace = (stacktrace: unknown) => {
   if (!isPlainObject(stacktrace)) {
     return undefined;
   }
@@ -57,20 +75,12 @@ const scrubStacktrace = (stacktrace: unknown, message: string) => {
     return undefined;
   }
 
-  return {
-    type,
-    frames: frames
-      .filter((frame) => isRealFrame(frame, message))
-      .map(scrubFrame),
-  };
+  return { type, frames: frames.map(scrubFrame).filter(isDefined) };
 };
 
 export const scrubException = (exception: Record<string, unknown>) => {
   const { type, value, mechanism, stacktrace } = exception;
-  const scrubbedStacktrace = scrubStacktrace(
-    stacktrace,
-    isString(value) ? value : '',
-  );
+  const scrubbedStacktrace = scrubStacktrace(stacktrace);
 
   return {
     type: scrubExceptionType(type),
