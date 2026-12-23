@@ -17,6 +17,7 @@ import { useMutation } from '@apollo/client/react';
 import { styled } from '@linaria/react';
 import { t } from '@lingui/core/macro';
 import { useMemo, useState } from 'react';
+import { doNotTranslate } from 'twenty-shared/i18n';
 import { isDefined } from 'twenty-shared/utils';
 import { useToast } from 'twenty-ui/components';
 import { IconPlus } from 'twenty-ui/icon';
@@ -99,7 +100,9 @@ export const SettingsRolePermissionsObjectLevelRecordScopingRuleForm = ({
   );
   const [logicalOperator, setLogicalOperator] =
     useState<RecordScopingLogicalOperator>(() =>
-      rule?.logicalOperator === 'OR' ? 'OR' : 'AND',
+      rule?.logicalOperator === 'OR'
+        ? doNotTranslate('OR')
+        : doNotTranslate('AND'),
     );
 
   const refetchQueries = [
@@ -122,7 +125,7 @@ export const SettingsRolePermissionsObjectLevelRecordScopingRuleForm = ({
   const isValid = isDefined(conditionInputs);
 
   const savedState = JSON.stringify({
-    logicalOperator: rule?.logicalOperator ?? 'AND',
+    logicalOperator: rule?.logicalOperator ?? doNotTranslate('AND'),
     conditions:
       toRecordScopingConditionInputs(
         rule?.conditions.map(fromRecordScopingCondition) ?? [],
@@ -171,7 +174,7 @@ export const SettingsRolePermissionsObjectLevelRecordScopingRuleForm = ({
         },
       });
       setDrafts([]);
-      setLogicalOperator('AND');
+      setLogicalOperator(doNotTranslate('AND'));
       enqueueToast({
         status: 'success',
         children: t`Record-level rule removed`,
