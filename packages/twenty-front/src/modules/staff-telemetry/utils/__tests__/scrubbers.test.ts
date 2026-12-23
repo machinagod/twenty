@@ -151,18 +151,90 @@ describe('scrubCaptureResult', () => {
     expect(properties.$heatmap_data).toEqual({ [`${ORIGIN}/a`]: [1, 2] });
   });
 
-  it('should withhold GraphQL messages and redact other exceptions', () => {
+  it('should withhold a rewrapped GraphQL error naming a record', () => {
+    const graphqlError = { message: 'Duplicate company Hotel Sol' };
+    const rewrapped = new Error(graphqlError.message);
     const { properties } = capture({
       $exception_list: [
-        { type: 'CombinedGraphQLErrors', value: 'Duplicate Hotel Sol' },
-        { type: 'Error', value: 'bad ana@hotel.pt' },
+        {
+          type: rewrapped.name,
+          value: rewrapped.message,
+          mechanism: { type: 'generic', handled: true },
+          stacktrace: {
+            type: 'raw',
+            frames: [
+              { filename: `${ORIGIN}/assets/a.js?v=1#x`, function: 'save' },
+            ],
+          },
+        },
+        { type: 'CombinedGraphQLErrors', value: 'Hotel Sol' },
+        // handleAppError renames errors to their message
+        { type: 'Hotel Sol already exists', value: 'Hotel Sol already exists' },
+        'Hotel Sol',
       ],
     });
 
     expect(properties.$exception_list).toEqual([
-      { type: 'CombinedGraphQLErrors', value: 'GraphQL error' },
-      { type: 'Error', value: 'bad redacted' },
+      {
+        type: 'Error',
+        value: 'message withheld',
+        mechanism: { type: 'generic', handled: true },
+        stacktrace: {
+          type: 'raw',
+          frames: [{ filename: `${ORIGIN}/assets/a.js`, function: 'save' }],
+        },
+      },
+      { type: 'CombinedGraphQLErrors', value: 'message withheld' },
+      { type: 'Error', value: 'message withheld' },
+      {},
     ]);
+    expect(JSON.stringify(properties)).not.toContain('Hotel Sol');
+  });
+
+  it.each(['TypeError', 'ReferenceError', 'RangeError'])(
+    'should keep a scrubbed %s message',
+    (type) => {
+      const { properties } = capture({
+        $exception_list: [
+          {
+            type,
+            value:
+              "can't read 'x' of ana@hotel.pt at https://a.pt/b?q=Sol#h and /c?d=1",
+          },
+        ],
+      });
+
+      expect(properties.$exception_list).toEqual([
+        {
+          type,
+          value: "can't read 'x' of redacted at https://a.pt/b and /c",
+        },
+      ]);
+    },
+  );
+
+  it('should apply the same rule to flat exception properties', () => {
+    const { properties } = capture({
+      $exception_types: ['TypeError', 'Error'],
+      $exception_values: ['x is undefined', 'Hotel Sol'],
+      $exception_type: 'Error',
+      $exception_message: 'Hotel Sol',
+      $exception_steps: [{ message: 'Hotel Sol' }],
+      $exception_fingerprint: 'Hotel Sol',
+    });
+
+    expect(properties).toEqual({
+      $exception_types: ['TypeError', 'Error'],
+      $exception_values: ['x is undefined', 'message withheld'],
+      $exception_type: 'Error',
+      $exception_message: 'message withheld',
+    });
+  });
+
+  it('should withhold flat messages without a type', () => {
+    expect(
+      capture({ $exception_values: 'Hotel Sol' }).properties.$exception_values,
+    ).toEqual(['message withheld']);
   });
 
   it('should leave replay data to the replay masking', () => {
