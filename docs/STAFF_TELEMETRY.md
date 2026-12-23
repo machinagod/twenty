@@ -27,7 +27,9 @@ The data shares the public store's PostHog project. Every event carries
   `TypeError`, `ReferenceError` or `RangeError` and the whole message matches one
   of the engine templates in `utils/scrubExceptionText.ts` (property of
   undefined or null, name not defined or not a function, access before
-  initialization, stack overflow).
+  initialization, stack overflow). Stack frames are sent only for `.js` and `.mjs`
+  files on our own origin, with a line and column; function names that do not
+  look like identifiers become `?`.
 - `staff_request_failed`: method, path, status and duration of failed API calls,
   plus operation and code for GraphQL errors.
 - Masked session replay: all text and inputs, images, canvases, iframes and

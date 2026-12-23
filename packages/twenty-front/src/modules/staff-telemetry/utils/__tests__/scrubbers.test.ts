@@ -164,7 +164,12 @@ describe('scrubCaptureResult', () => {
           stacktrace: {
             type: 'raw',
             frames: [
-              { filename: `${ORIGIN}/assets/a.js?v=1#x`, function: 'save' },
+              {
+                filename: `${ORIGIN}/assets/a.js?v=1#x`,
+                function: 'save',
+                lineno: 3,
+                colno: 7,
+              },
             ],
           },
         },
@@ -182,14 +187,137 @@ describe('scrubCaptureResult', () => {
         mechanism: { type: 'generic', handled: true },
         stacktrace: {
           type: 'raw',
-          frames: [{ filename: `${ORIGIN}/assets/a.js`, function: 'save' }],
+          frames: [
+            {
+              filename: `${ORIGIN}/assets/a.js`,
+              function: 'save',
+              lineno: 3,
+              colno: 7,
+            },
+          ],
         },
       },
       { type: 'CombinedGraphQLErrors', value: 'message withheld' },
       { type: 'Error', value: 'message withheld' },
-      {},
     ]);
     expect(JSON.stringify(properties)).not.toContain('Hotel Sol');
+  });
+
+  const captureFrames = (frames: unknown[], value = 'x') => {
+    const { properties } = capture({
+      $exception_list: [
+        { type: 'Error', value, stacktrace: { type: 'raw', frames } },
+      ],
+    });
+
+    return properties.$exception_list[0].stacktrace.frames;
+  };
+
+  const frame = {
+    platform: 'web:javascript',
+    filename: `${ORIGIN}/assets/a.js`,
+    function: 'save',
+    lineno: 3,
+    colno: 7,
+    in_app: true,
+  };
+
+  it('should rebuild our own script frames from the allowlist', () => {
+    expect(
+      captureFrames([
+        {
+          ...frame,
+          filename: `${ORIGIN}/assets/a.mjs?v=Sol#Sol`,
+          chunk_id: 'abc',
+          abs_path: 'Hotel Sol',
+          context_line: 'Hotel Sol',
+          vars: { name: 'Hotel Sol' },
+        },
+      ]),
+    ).toEqual([
+      { ...frame, filename: `${ORIGIN}/assets/a.mjs`, chunk_id: 'abc' },
+    ]);
+  });
+
+  it('should drop stale message lines after the message is reassigned', () => {
+    const error = new Error('dup\n    at Hotel Sol (Hotel:1:2)');
+    error.message = 'changed';
+
+    expect(
+      captureFrames(
+        [
+          {
+            ...frame,
+            filename: 'Hotel:',
+            function: 'Hotel Sol',
+            lineno: 1,
+            colno: 2,
+          },
+          { ...frame, filename: 'Hotel Sol' },
+          frame,
+        ],
+        error.message,
+      ),
+    ).toEqual([frame]);
+  });
+
+  it.each([
+    'https://hotel.pt/assets/a.js',
+    `${ORIGIN}/objects/Hotel`,
+    `${ORIGIN}/assets/a.json`,
+    '/assets/a.js',
+    '',
+    undefined,
+  ])('should drop a frame from %j', (filename) => {
+    expect(captureFrames([{ ...frame, filename }])).toEqual([]);
+  });
+
+  it('should drop frames without a line and column', () => {
+    expect(
+      captureFrames([
+        { ...frame, lineno: undefined },
+        { ...frame, colno: '7' },
+        'Hotel Sol',
+      ]),
+    ).toEqual([]);
+  });
+
+  it.each([
+    'save',
+    'async save',
+    'new Store',
+    'Object.<anonymous>',
+    'Array[0].map',
+  ])('should keep the function name %s', (name) => {
+    expect(captureFrames([{ ...frame, function: name }])).toEqual([
+      { ...frame, function: name },
+    ]);
+  });
+
+  it.each([
+    'Hotel Sol',
+    'ana@hotel.pt',
+    'a'.repeat(101),
+    'async Hotel Sol',
+    undefined,
+  ])('should replace the function name %j', (name) => {
+    expect(captureFrames([{ ...frame, function: name }])).toEqual([
+      { ...frame, function: '?' },
+    ]);
+  });
+
+  it('should drop a stacktrace without a frame list', () => {
+    const { properties } = capture({
+      $exception_list: [
+        { type: 'Error', value: 'x', stacktrace: { frames: 'Hotel Sol' } },
+        { type: 'Error', value: 1, stacktrace: 'Hotel Sol' },
+      ],
+    });
+
+    expect(properties.$exception_list).toEqual([
+      { type: 'Error', value: 'message withheld' },
+      { type: 'Error', value: 'message withheld' },
+    ]);
   });
 
   it.each([

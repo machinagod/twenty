@@ -7,6 +7,7 @@ import {
   scrubElements,
   scrubElementsChain,
 } from '@/staff-telemetry/utils/scrubElements';
+import { scrubException } from '@/staff-telemetry/utils/scrubException';
 import {
   scrubExceptionMessage,
   scrubExceptionType,
@@ -74,20 +75,6 @@ const scrubValue = (value: unknown, key: string): unknown => {
   return value;
 };
 
-const scrubException = (exception: unknown) => {
-  if (!isPlainObject(exception)) {
-    return {};
-  }
-
-  const { type, value, ...rest } = exception as Record<string, unknown>;
-
-  return {
-    ...scrubProperties(rest),
-    type: scrubExceptionType(type),
-    value: scrubExceptionMessage(value, type),
-  };
-};
-
 // Flat copies of the exception list, which posthog derives from it
 const scrubExceptionCopy = (
   key: string,
@@ -99,7 +86,11 @@ const scrubExceptionCopy = (
 
   switch (key) {
     case '$exception_list':
-      return values.map(scrubException);
+      return values
+        .filter((exception) => isPlainObject(exception))
+        .map((exception) =>
+          scrubException(exception as Record<string, unknown>),
+        );
     case '$exception_types':
       return values.map(scrubExceptionType);
     case '$exception_type':
