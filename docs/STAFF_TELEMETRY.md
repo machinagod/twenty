@@ -1,0 +1,47 @@
+# Staff telemetry (fork only)
+
+PostHog for signed-in workspace members of crm.higitotal.pt. Code:
+`packages/twenty-front/src/modules/staff-telemetry/`.
+
+## Turning it on and off
+
+Set on the Railway server service (the worker serves no pages):
+
+| Variable | Value |
+|---|---|
+| `STAFF_POSTHOG_KEY` | PostHog project token. Unset or empty turns everything off. |
+| `STAFF_POSTHOG_HOST` | Optional, defaults to `https://eu.i.posthog.com`. |
+
+The key is read from the environment only and is not in the source.
+It is also off in development builds, on localhost and in automated browsers.
+Tell staff before turning it on: they must know about it in advance.
+
+The data shares the public store's PostHog project. Every event carries
+`app: crm` and `audience: staff`; filter those out of store reports.
+
+## What is captured
+
+- Page views and leaves, clicks (without text), rage and dead clicks.
+- JavaScript exceptions, including those caught by error boundaries.
+- `staff_request_failed`: method, path, status and duration of failed API calls,
+  plus operation and code for GraphQL errors.
+- Masked session replay: all text and inputs, images, canvases, iframes and
+  videos are hidden, and only structural element attributes are kept.
+- The employee: `staff:<email>`, with email and name.
+
+Nothing is captured before sign in, on the sign in, invite, password reset,
+verification, authorization and component preview pages, or while impersonating.
+Query strings, URL fragments, request headers and bodies and the console are not
+sent.
+
+posthog-js is the `no-external` bundle: the recorder ships with the app and no
+script is loaded from PostHog.
+
+## Known limits
+
+- Exception messages are sent with email addresses redacted. An error message
+  that quotes a record would carry it (GraphQL error messages are withheld).
+- Every workspace member counts as staff, whatever their email domain.
+- URL paths keep record ids and custom object names. On our own origin that
+  includes the path of every resource in the replay's network timing, so a file
+  name in a path would be sent.

@@ -1,4 +1,5 @@
 import { CommandComponentInstanceContext } from '@/command-menu-item/engine-command/states/contexts/CommandComponentInstanceContext';
+import { staffTelemetry } from '@/staff-telemetry/services/staffTelemetry';
 import { useAvailableComponentInstanceIdOrThrow } from '@/ui/utilities/state/component-state/hooks/useAvailableComponentInstanceIdOrThrow';
 import { type ReactNode } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -23,6 +24,7 @@ export const CommandMenuItemErrorBoundary = ({
 
   const handleError = async (error: Error) => {
     enqueueToast({ status: 'error', children: error.message });
+    staffTelemetry.captureException(error);
 
     if (shouldReportToSentry) {
       try {

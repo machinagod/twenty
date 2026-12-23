@@ -1,0 +1,15 @@
+export const STAFF_TELEMETRY_SAFE_ELEMENT_ATTRIBUTES = new Set([
+  'tag_name',
+  'classes',
+  'nth_child',
+  'nth_of_type',
+  'nth-child',
+  'nth-of-type',
+  'attr_id',
+  'attr__id',
+  'attr__class',
+  'attr__type',
+  'attr__role',
+  'attr__data-testid',
+  'attr__data-attr',
+]);
