@@ -81,10 +81,16 @@ describe('secret names', () => {
   );
 
   it.each([
-    ['token: Cookie: a=1; b=2', 'token: Cookie: **** ***'],
-    ['password=Authorization: Token abc', 'password=Authorization: ***** ***'],
-    ['secret: Set-Cookie: a=1', 'secret: Set-Cookie: ***'],
-  ])('should keep the header label in %s', (text, expected) => {
-    expect(createStaffLogRecord('log', [text])?.body).toBe(expected);
+    'password=MySenhaPlanted: invalid',
+    'token=abcSecretPlanted= rejected',
+    'password=MyCookiePlanted: invalid',
+    'token=abcAuthorizationPlanted= rejected',
+    'password: hunter then Planted',
+    'password="x" Planted',
+    'password.confirm=Planted',
+    'token: Cookie: a=Planted; b=2',
+    'token=abc\nsecond line Planted',
+  ])('should write nothing back after the label in %s', (text) => {
+    expect(createStaffLogRecord('log', [text])?.body).not.toContain('Planted');
   });
 });
