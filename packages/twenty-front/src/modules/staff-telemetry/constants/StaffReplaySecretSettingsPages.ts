@@ -1,0 +1,16 @@
+export const STAFF_REPLAY_SECRET_SETTINGS_PAGES = [
+  'admin-panel',
+  'ai',
+  'app-preferences',
+  'applications',
+  'billing',
+  'developers',
+  'enterprise',
+  'functions',
+  'general',
+  'integrations',
+  'members',
+  'playground',
+  'profile/two-factor-authentication',
+  'security',
+];
