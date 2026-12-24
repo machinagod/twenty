@@ -255,6 +255,44 @@ describe('session replay masking', () => {
     );
   });
 
+  it('should drop every parameter that is not an image option', () => {
+    const image = render('<img data-target>');
+    const options =
+      'w=1&h=2&q=3&fit=cover&format=webp&width=4&height=5&quality=6';
+
+    expect(
+      maskReplayAttribute(
+        'src',
+        `https://cdn.pt/a.jpg?${options}&hmac=1&hash=2&s=3&v=4&download=5`,
+        image,
+      ),
+    ).toBe(`https://cdn.pt/a.jpg?${options}`);
+  });
+
+  it.each([
+    '/files/sk_live_abcdefgh/a-very-long-folder-name-for-the-product-photos/a.png',
+    '/files/a-very-long-folder-name-for-the-product/re_abcdefgh123.png',
+    '/files/whsec_abcdefgh12345678901234567890abcd.png',
+    '/invite/abc/logo.png',
+    '/files/aB3-dE6_gH9-jK2_mN5-pQ8_sT1-vW4_yZ7/a.png',
+    '/files/aB3-dE6_gH9-jK2_mN5-pQ8_sT1-vW4_yZ7.png',
+    '/files/aB3%2DdE6_gH9-jK2_mN5-pQ8_sT1-vW4_yZ7==',
+  ])('should replace the image address with a key in %s', (url) => {
+    expect(maskReplayAttribute('src', url, render('<img data-target>'))).toBe(
+      '',
+    );
+  });
+
+  it.each([
+    '/p/a-very-long-product-photo-file-name-from-2024.jpg',
+    '/files/20202020-1c25-4d02-bf25-6aeccf7ea419/20202020-1c25-4d02-bf25-6aeccf7ea420.png',
+    '/p/sofa%20azul%ZZ.jpg',
+  ])('should keep the long file name %s', (url) => {
+    expect(maskReplayAttribute('src', url, render('<img data-target>'))).toBe(
+      `${ORIGIN}${url}`,
+    );
+  });
+
   it.each([
     '/files/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc/a.png',
     '/files/0123456789abcdef0123456789abcdef/a.png',
