@@ -89,12 +89,12 @@ describe('createStaffLogRecord', () => {
 
     error.stack = 'Error: boom\n    at save (http://localhost/assets/a.js:1:2)';
 
-    const body = bodyOf(
-      error,
-      { note: `Bearer ${JWT}` },
-      `paid ${CARD}`,
-      `http://localhost/file/${file} and /file/${file} /invite/abc123`,
-    );
+    const body = [
+      bodyOf(error),
+      bodyOf({ note: `Bearer ${JWT}` }),
+      bodyOf(`paid ${CARD}`),
+      bodyOf(`http://localhost/file/${file} and /file/${file} /invite/abc123`),
+    ].join(' ');
 
     expect(body).not.toContain('eyJ');
     expect(body).not.toContain('4111');
