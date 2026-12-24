@@ -16,13 +16,15 @@ const describeError = ({ name, message, stack }: Error): string => {
   return stack.includes(message) ? stack : `${title}\n${stack}`;
 };
 
-const serialize = (argument: unknown): string => {
+type PrepareText = (text: string) => string;
+
+const serialize = (argument: unknown, prepare: PrepareText): string => {
   if (isString(argument)) {
-    return argument;
+    return prepare(argument);
   }
 
   if (argument instanceof Error) {
-    return describeError(argument);
+    return prepare(describeError(argument));
   }
 
   const seen = new WeakSet<object>();
@@ -35,8 +37,12 @@ const serialize = (argument: unknown): string => {
       return undefined;
     }
 
+    if (isString(value)) {
+      return prepare(value);
+    }
+
     if (typeof value === 'bigint' || typeof value === 'symbol') {
-      return String(value);
+      return prepare(String(value));
     }
 
     // Page content is what replay is for, not logs
@@ -58,21 +64,37 @@ const serialize = (argument: unknown): string => {
 
     seen.add(value);
 
-    return value instanceof Error
-      ? {
-          ...value,
-          name: value.name,
-          message: value.message,
-          stack: value.stack,
-        }
-      : value;
+    if (Array.isArray(value)) {
+      return value;
+    }
+
+    const properties =
+      value instanceof Error
+        ? {
+            ...value,
+            name: value.name,
+            message: value.message,
+            stack: value.stack,
+          }
+        : value;
+
+    return Object.fromEntries(
+      Object.entries(properties).map(([name, property]) => [
+        prepare(name),
+        property,
+      ]),
+    );
   });
 
-  return json ?? String(argument);
+  return json ?? prepare(String(argument));
 };
 
-// Writes the arguments the way the console shows them
-export const formatStaffLogArguments = (values: unknown[]): string => {
+// Writes the arguments the way the console shows them. `prepare` sees each raw
+// string, keys included, before encoding changes what its patterns can match
+export const formatStaffLogArguments = (
+  values: unknown[],
+  prepare: PrepareText = (text) => text,
+): string => {
   const pending = [...values];
   const parts: string[] = [];
   const first = pending[0];
@@ -80,13 +102,14 @@ export const formatStaffLogArguments = (values: unknown[]): string => {
   if (isString(first)) {
     pending.shift();
 
+    const format = prepare(first);
     let text = '';
     let index = 0;
 
-    for (const match of first.matchAll(FORMAT_SPECIFIER)) {
+    for (const match of format.matchAll(FORMAT_SPECIFIER)) {
       const [specifier] = match;
 
-      text += first.slice(index, match.index);
+      text += format.slice(index, match.index);
       index = match.index + specifier.length;
 
       if (specifier === '%%') {
@@ -97,12 +120,15 @@ export const formatStaffLogArguments = (values: unknown[]): string => {
         // A style for the browser console only
         pending.shift();
       } else {
-        text += serialize(pending.shift());
+        text += serialize(pending.shift(), prepare);
       }
     }
 
-    parts.push(text + first.slice(index));
+    parts.push(text + format.slice(index));
   }
 
-  return [...parts, ...pending.map(serialize)].join(' ');
+  return [
+    ...parts,
+    ...pending.map((argument) => serialize(argument, prepare)),
+  ].join(' ');
 };

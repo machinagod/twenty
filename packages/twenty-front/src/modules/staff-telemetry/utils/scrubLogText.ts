@@ -1,7 +1,4 @@
-import { maskBasicCredentials } from '@/staff-telemetry/utils/maskBasicCredentials';
-import { maskCardNumbers } from '@/staff-telemetry/utils/maskCardNumbers';
-import { maskIbans } from '@/staff-telemetry/utils/maskIbans';
-import { maskKeys } from '@/staff-telemetry/utils/maskKeys';
+import { maskSecretShapes } from '@/staff-telemetry/utils/maskSecretShapes';
 import { redactCredentialPath } from '@/staff-telemetry/utils/redactCredentialPath';
 import { scrubUrl } from '@/staff-telemetry/utils/scrubUrl';
 
@@ -16,7 +13,7 @@ const RELATIVE_PATH_PATTERN = /(?<![\w*:/.-])\/[^\s"'<>\\?#]+/g;
 
 // Secrets recognisable by their shape. Named ones never get this far
 export const scrubLogText = (text: string): string =>
-  maskCardNumbers(maskIbans(maskKeys(maskBasicCredentials(text))))
+  maskSecretShapes(text)
     .replace(ABSOLUTE_URL_PATTERN, (url) => redactCredentialPath(scrubUrl(url)))
     .replace(RELATIVE_QUERY_PATTERN, '')
     .replace(RELATIVE_PATH_PATTERN, redactCredentialPath);
