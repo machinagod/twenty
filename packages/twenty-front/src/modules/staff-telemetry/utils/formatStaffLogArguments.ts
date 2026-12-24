@@ -2,9 +2,7 @@ import { isNonEmptyString, isObject, isString } from '@sniptt/guards';
 import { isDefined } from 'twenty-shared/utils';
 
 import { STAFF_LOG_LIMITS } from '@/staff-telemetry/constants/StaffLogLimits';
-import { endsBeforeSecret } from '@/staff-telemetry/utils/endsBeforeSecret';
-import { hideText } from '@/staff-telemetry/utils/hideText';
-import { maskLogPart } from '@/staff-telemetry/utils/maskLogPart';
+import { maskSecretShapes } from '@/staff-telemetry/utils/maskSecretShapes';
 import { scrubCutLogText } from '@/staff-telemetry/utils/scrubCutLogText';
 import { scrubLogText } from '@/staff-telemetry/utils/scrubLogText';
 import { doNotTranslate } from 'twenty-shared/i18n';
@@ -158,7 +156,7 @@ export const formatStaffLogArguments = (
   const mask = (raw: string): string => {
     inspect(raw);
 
-    return scrubCutLogText(raw, STAFF_LOG_LIMITS.inputLength, maskLogPart);
+    return scrubCutLogText(raw, STAFF_LOG_LIMITS.inputLength, maskSecretShapes);
   };
 
   const write = (argument: unknown): string => {
@@ -203,10 +201,7 @@ export const formatStaffLogArguments = (
   }
 
   for (const argument of pending) {
-    const previous = parts.at(-1) ?? '';
-    const text = write(argument);
-
-    parts.push(endsBeforeSecret(previous) ? hideText(text) : text);
+    parts.push(write(argument));
   }
 
   return parts.join(' ');

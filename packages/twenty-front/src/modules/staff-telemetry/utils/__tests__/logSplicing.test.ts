@@ -41,6 +41,27 @@ describe('splicing a log line', () => {
   });
 });
 
+describe('a record joined from pieces around an address', () => {
+  it.each([
+    ['%d%s', 1, 'http://localhost/invite/abc123'],
+    ['%d%s', 1, 'https://logo.example.com/abc123'],
+    ['/invite/ab%s', 'c123'],
+    ['http://localhost/inv%s', 'ite/abc123'],
+    ['open', '/invite/', 'abc123'],
+    ['%s', { url: 'data:text/plain,abc123' }],
+    ['?code=%s', 'abc123'],
+    ['Saving', new Error('GET /rest/people failed')],
+  ])('should replace the whole record for %j', (...values) => {
+    expect(bodyOf(...values)).toBe('[hidden: mentions a secret]');
+  });
+
+  it('should keep a record of one piece, or of pieces without an address', () => {
+    expect(bodyOf('GET /rest/people failed')).toBe('GET /rest/people failed');
+    expect(bodyOf('100%% of /rest/people')).toBe('100% of /rest/people');
+    expect(bodyOf('%s rows', 3)).toBe('3 rows');
+  });
+});
+
 describe('a record past its allowance', () => {
   const long = 'x '.repeat(5000);
 
