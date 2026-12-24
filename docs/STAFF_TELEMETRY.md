@@ -32,8 +32,9 @@ The data shares the public store's PostHog project. Every event carries
   look like identifiers become `?`.
 - `staff_request_failed`: method, path, status and duration of failed API calls,
   plus operation and code for GraphQL errors.
-- Masked session replay: all text and inputs, images, canvases, iframes and
-  videos are hidden, and only structural element attributes are kept.
+- Session replay, which shows the screen as staff see it, names, emails, NIF,
+  phones, addresses and prices included. Only secrets are masked, see below.
+  Images, canvases, iframes and videos are hidden.
 - The employee: `staff:<email>`, with email and name.
 
 Nothing is captured before sign in, on the sign in, invite, password reset,
@@ -44,8 +45,26 @@ sent.
 posthog-js is the `no-external` bundle: the recorder ships with the app and no
 script is loaded from PostHog.
 
+## What replay masks
+
+- Inputs: the whole value of password and hidden fields, of fields whose name,
+  id, placeholder, label or autocomplete points at a password, key, token, card,
+  IBAN or one-time code, and of anything under `data-ph-mask` or `.ph-mask`.
+- Text and remaining inputs: card numbers, IBANs, invite and reset links, secret
+  URL parameters, JWTs, bearer tokens, prefixed API keys and long mixed strings.
+- All text and inputs on the settings screens listed in
+  `constants/StaffReplaySecretPathPattern.ts`.
+- Workflow step panels (`data-ph-mask`) and the two-factor QR code
+  (`ph-no-capture`).
+
+A new screen that shows a secret needs `data-ph-mask` or a route in that list.
+
 ## Known limits
 
+- Replay patterns work on one piece of text at a time. A secret split across
+  elements, or half typed into an ordinary field, is sent.
+- A secret with no recognisable shape (a short password written in a note) on an
+  ordinary screen is sent, as are three-digit card codes.
 - A message matching one of those templates is kept, so a single-word value
   used as a property or variable name would be sent.
 - Every workspace member counts as staff, whatever their email domain.
