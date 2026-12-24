@@ -9,7 +9,7 @@ const UNQUOTED_SECRET_PATTERNS = [
   // Everything after the label: a header has schemes, pairs and quotes
   /(?<=(?:authorization|cookie)[\w-]*\s*[:=]\s*)\S[^\n]*/gi,
   new RegExp(
-    `(?<=(?:${STAFF_REPLAY_SECRET_FIELD_PATTERN.source})[\\w-]*\\s*[:=]\\s*)(?![\\s"'\\\\[{*])[^\\s"',;&}\\])]+`,
+    `(?<=(?:${STAFF_REPLAY_SECRET_FIELD_PATTERN.source})[\\w-]*\\s*[:=]\\s*)(?![\\s"'\`\\\\[{*])[^\\s"',;&}\\])]+`,
     'gi',
   ),
 ];
