@@ -9,9 +9,11 @@ const ABSOLUTE_URL_PATTERN =
 const RELATIVE_QUERY_PATTERN =
   /(?<=\/[^\s"'<>?#]{0,500})[?#][^\s"'<>\\]*|\?[^\s"'<>\\?=&]+=[^\s"'<>\\]*/g;
 
-const RELATIVE_PATH_PATTERN = /(?<![\w*:/.-])\/[^\s"'<>\\?#]+/g;
+// A path also starts after an escape such as a literal \n in encoded text
+const RELATIVE_PATH_PATTERN =
+  /(?:(?<![\w*:/.-])|(?<=\\[nrtbf]))\/[^\s"'<>\\?#]+/g;
 
-// Secrets recognisable by their shape. Named ones never get this far
+// Secrets recognisable by their shape, and addresses. Named ones never get this far
 export const scrubLogText = (text: string): string =>
   maskSecretShapes(text)
     .replace(ABSOLUTE_URL_PATTERN, (url) => redactCredentialPath(scrubUrl(url)))

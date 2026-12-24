@@ -2,6 +2,7 @@ import { isNonEmptyString, isObject, isString } from '@sniptt/guards';
 import { isDefined } from 'twenty-shared/utils';
 
 import { STAFF_LOG_LIMITS } from '@/staff-telemetry/constants/StaffLogLimits';
+import { cutLogText } from '@/staff-telemetry/utils/cutLogText';
 import { doNotTranslate } from 'twenty-shared/i18n';
 
 const FORMAT_SPECIFIER = /%[sdifoOc%]/g;
@@ -16,38 +17,63 @@ const describeError = ({ name, message, stack }: Error): string => {
   return stack.includes(message) ? stack : `${title}\n${stack}`;
 };
 
-type PrepareText = (text: string) => string;
+// Sees each raw string bound for encoding, and how much of it may be kept
+type PrepareText = (text: string, length: number) => string;
 
-const serialize = (argument: unknown, prepare: PrepareText): string => {
+// One record's allowance, shared by all its arguments
+type Budget = { characters: number; values: number };
+
+const serialize = (
+  argument: unknown,
+  prepare: PrepareText,
+  budget: Budget,
+): string => {
+  // Not encoded, so the whole line is scrubbed once it is put together
   if (isString(argument)) {
-    return prepare(argument);
+    return argument;
   }
 
   if (argument instanceof Error) {
-    return prepare(describeError(argument));
+    return describeError(argument);
   }
 
+  const encode = (raw: string): string => {
+    // What is not sent need not be read
+    if (budget.characters === 0) {
+      return '';
+    }
+
+    const text = prepare(raw, budget.characters);
+
+    budget.characters = Math.max(0, budget.characters - raw.length);
+
+    return text;
+  };
+
   const seen = new WeakSet<object>();
-  let visited = 0;
 
   const json = JSON.stringify(argument, (_key, value: unknown) => {
-    visited += 1;
+    budget.values -= 1;
 
-    if (visited > STAFF_LOG_LIMITS.objectValues) {
+    if (budget.values < 0) {
       return undefined;
     }
 
     if (isString(value)) {
-      return prepare(value);
+      return encode(value);
     }
 
     if (typeof value === 'bigint' || typeof value === 'symbol') {
-      return prepare(String(value));
+      return encode(String(value));
     }
 
     // Page content is what replay is for, not logs
     if (value instanceof Node || value === window) {
       return doNotTranslate('[page element]');
+    }
+
+    if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer) {
+      return doNotTranslate('[binary data]');
     }
 
     if (!isDefined(value) || !(isObject(value) || Array.isArray(value))) {
@@ -68,7 +94,7 @@ const serialize = (argument: unknown, prepare: PrepareText): string => {
       return value;
     }
 
-    const properties =
+    const properties = (
       value instanceof Error
         ? {
             ...value,
@@ -76,40 +102,57 @@ const serialize = (argument: unknown, prepare: PrepareText): string => {
             message: value.message,
             stack: value.stack,
           }
-        : value;
+        : value
+    ) as Record<string, unknown>;
 
     return Object.fromEntries(
-      Object.entries(properties).map(([name, property]) => [
-        prepare(name),
-        property,
-      ]),
+      Object.keys(properties)
+        .slice(0, STAFF_LOG_LIMITS.objectValues)
+        .map((name) => [encode(name), properties[name]]),
     );
   });
 
-  return json ?? prepare(String(argument));
+  return json ?? String(argument);
 };
 
-// Writes the arguments the way the console shows them. `prepare` sees each raw
-// string, keys included, before encoding changes what its patterns can match
+// Writes the arguments the way the console shows them. Only the strings inside
+// an encoded value are prepared here: encoding changes what patterns can match
 export const formatStaffLogArguments = (
   values: unknown[],
-  prepare: PrepareText = (text) => text,
+  prepare: PrepareText = cutLogText,
 ): string => {
   const pending = [...values];
   const parts: string[] = [];
   const first = pending[0];
+  const budget: Budget = {
+    characters: STAFF_LOG_LIMITS.inputLength,
+    values: STAFF_LOG_LIMITS.objectValues,
+  };
+  let length = 0;
+
+  const write = (argument: unknown): string => {
+    // Past the allowance nothing more would be sent
+    if (length > STAFF_LOG_LIMITS.inputLength) {
+      return '';
+    }
+
+    const text = serialize(argument, prepare, budget);
+
+    length += text.length;
+
+    return text;
+  };
 
   if (isString(first)) {
     pending.shift();
 
-    const format = prepare(first);
     let text = '';
     let index = 0;
 
-    for (const match of format.matchAll(FORMAT_SPECIFIER)) {
+    for (const match of first.matchAll(FORMAT_SPECIFIER)) {
       const [specifier] = match;
 
-      text += format.slice(index, match.index);
+      text += first.slice(index, match.index);
       index = match.index + specifier.length;
 
       if (specifier === '%%') {
@@ -120,15 +163,16 @@ export const formatStaffLogArguments = (
         // A style for the browser console only
         pending.shift();
       } else {
-        text += serialize(pending.shift(), prepare);
+        text += write(pending.shift());
       }
     }
 
-    parts.push(text + format.slice(index));
+    parts.push(text + first.slice(index));
   }
 
-  return [
-    ...parts,
-    ...pending.map((argument) => serialize(argument, prepare)),
-  ].join(' ');
+  for (const argument of pending) {
+    parts.push(write(argument));
+  }
+
+  return parts.join(' ');
 };
