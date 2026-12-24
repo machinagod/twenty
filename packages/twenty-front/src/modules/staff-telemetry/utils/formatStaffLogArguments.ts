@@ -2,7 +2,11 @@ import { isNonEmptyString, isObject, isString } from '@sniptt/guards';
 import { isDefined } from 'twenty-shared/utils';
 
 import { STAFF_LOG_LIMITS } from '@/staff-telemetry/constants/StaffLogLimits';
-import { cutLogText } from '@/staff-telemetry/utils/cutLogText';
+import { endsBeforeSecret } from '@/staff-telemetry/utils/endsBeforeSecret';
+import { hideText } from '@/staff-telemetry/utils/hideText';
+import { maskLogPart } from '@/staff-telemetry/utils/maskLogPart';
+import { scrubCutLogText } from '@/staff-telemetry/utils/scrubCutLogText';
+import { scrubLogText } from '@/staff-telemetry/utils/scrubLogText';
 import { doNotTranslate } from 'twenty-shared/i18n';
 
 const FORMAT_SPECIFIER = /%[sdifoOc%]/g;
@@ -17,18 +21,16 @@ const describeError = ({ name, message, stack }: Error): string => {
   return stack.includes(message) ? stack : `${title}\n${stack}`;
 };
 
-// Sees each raw string bound for encoding, and how much of it may be kept
-type PrepareText = (text: string, length: number) => string;
-
 // One record's allowance, shared by all its arguments
 type Budget = { characters: number; values: number };
 
+type InspectText = (text: string) => void;
+
 const serialize = (
   argument: unknown,
-  prepare: PrepareText,
+  inspect: InspectText,
   budget: Budget,
 ): string => {
-  // Not encoded, so the whole line is scrubbed once it is put together
   if (isString(argument)) {
     return argument;
   }
@@ -37,15 +39,24 @@ const serialize = (
     return describeError(argument);
   }
 
+  const isSpent = () => budget.values <= 0 || budget.characters <= 0;
+
+  // Nothing of what follows is written, so none of it goes unchecked
+  if (isSpent()) {
+    return '';
+  }
+
+  // Scrubbed before encoding, which changes what patterns can match
   const encode = (raw: string): string => {
-    // What is not sent need not be read
-    if (budget.characters === 0) {
-      return '';
-    }
+    inspect(raw);
 
-    const text = prepare(raw, budget.characters);
+    const text = scrubCutLogText(
+      raw,
+      STAFF_LOG_LIMITS.inputLength,
+      scrubLogText,
+    ).slice(0, budget.characters);
 
-    budget.characters = Math.max(0, budget.characters - raw.length);
+    budget.characters -= raw.length;
 
     return text;
   };
@@ -53,11 +64,11 @@ const serialize = (
   const seen = new WeakSet<object>();
 
   const json = JSON.stringify(argument, (_key, value: unknown) => {
-    budget.values -= 1;
-
-    if (budget.values < 0) {
+    if (isSpent()) {
       return undefined;
     }
+
+    budget.values -= 1;
 
     if (isString(value)) {
       return encode(value);
@@ -77,6 +88,8 @@ const serialize = (
     }
 
     if (!isDefined(value) || !(isObject(value) || Array.isArray(value))) {
+      budget.characters -= String(value).length;
+
       return value;
     }
 
@@ -105,21 +118,33 @@ const serialize = (
         : value
     ) as Record<string, unknown>;
 
-    return Object.fromEntries(
-      Object.keys(properties)
-        .slice(0, STAFF_LOG_LIMITS.objectValues)
-        .map((name) => [encode(name), properties[name]]),
+    const entries: [string, unknown][] = [];
+
+    const names = Object.keys(properties).slice(
+      0,
+      STAFF_LOG_LIMITS.objectValues,
     );
+
+    for (const name of names) {
+      if (isSpent()) {
+        break;
+      }
+
+      entries.push([encode(name), properties[name]]);
+    }
+
+    return Object.fromEntries(entries);
   });
 
   return json ?? String(argument);
 };
 
-// Writes the arguments the way the console shows them. Only the strings inside
-// an encoded value are prepared here: encoding changes what patterns can match
+// Writes the arguments the way the console shows them. `inspect` sees every raw
+// text that is written. Each piece is masked alone, since joining pieces can
+// hide a secret's shape; the caller scrubs the whole line again
 export const formatStaffLogArguments = (
   values: unknown[],
-  prepare: PrepareText = cutLogText,
+  inspect: InspectText = () => {},
 ): string => {
   const pending = [...values];
   const parts: string[] = [];
@@ -130,13 +155,19 @@ export const formatStaffLogArguments = (
   };
   let length = 0;
 
+  const mask = (raw: string): string => {
+    inspect(raw);
+
+    return scrubCutLogText(raw, STAFF_LOG_LIMITS.inputLength, maskLogPart);
+  };
+
   const write = (argument: unknown): string => {
     // Past the allowance nothing more would be sent
     if (length > STAFF_LOG_LIMITS.inputLength) {
       return '';
     }
 
-    const text = serialize(argument, prepare, budget);
+    const text = mask(serialize(argument, inspect, budget));
 
     length += text.length;
 
@@ -151,8 +182,9 @@ export const formatStaffLogArguments = (
 
     for (const match of first.matchAll(FORMAT_SPECIFIER)) {
       const [specifier] = match;
+      const literal = mask(first.slice(index, match.index));
 
-      text += first.slice(index, match.index);
+      text += literal;
       index = match.index + specifier.length;
 
       if (specifier === '%%') {
@@ -167,11 +199,14 @@ export const formatStaffLogArguments = (
       }
     }
 
-    parts.push(text + first.slice(index));
+    parts.push(text + mask(first.slice(index)));
   }
 
   for (const argument of pending) {
-    parts.push(write(argument));
+    const previous = parts.at(-1) ?? '';
+    const text = write(argument);
+
+    parts.push(endsBeforeSecret(previous) ? hideText(text) : text);
   }
 
   return parts.join(' ');

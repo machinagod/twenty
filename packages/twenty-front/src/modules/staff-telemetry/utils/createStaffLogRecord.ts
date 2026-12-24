@@ -4,9 +4,9 @@ import { STAFF_LOG_HIDDEN_TEXT } from '@/staff-telemetry/constants/StaffLogHidde
 import { STAFF_LOG_LIMITS } from '@/staff-telemetry/constants/StaffLogLimits';
 import { STAFF_REPLAY_SECRET_FIELD_PATTERN } from '@/staff-telemetry/constants/StaffReplaySecretFieldPattern';
 import { type StaffConsoleMethod } from '@/staff-telemetry/types/StaffConsoleMethod';
-import { cutLogText } from '@/staff-telemetry/utils/cutLogText';
 import { formatStaffLogArguments } from '@/staff-telemetry/utils/formatStaffLogArguments';
 import { redactCredentialPath } from '@/staff-telemetry/utils/redactCredentialPath';
+import { scrubCutLogText } from '@/staff-telemetry/utils/scrubCutLogText';
 import { scrubLogText } from '@/staff-telemetry/utils/scrubLogText';
 import { scrubUrl } from '@/staff-telemetry/utils/scrubUrl';
 
@@ -17,10 +17,8 @@ export const createStaffLogRecord = (
 ): CaptureLogOptions | null => {
   try {
     let mentionsSecret = false;
-    const text = formatStaffLogArguments(values, (raw, length) => {
+    const text = formatStaffLogArguments(values, (raw) => {
       mentionsSecret ||= STAFF_REPLAY_SECRET_FIELD_PATTERN.test(raw);
-
-      return scrubLogText(cutLogText(raw, length));
     });
     const level = method === 'log' ? 'info' : method;
 
@@ -34,8 +32,10 @@ export const createStaffLogRecord = (
       };
     }
 
-    const body = scrubLogText(
-      cutLogText(text, STAFF_LOG_LIMITS.inputLength),
+    const body = scrubCutLogText(
+      text,
+      STAFF_LOG_LIMITS.inputLength,
+      scrubLogText,
     ).slice(0, STAFF_LOG_LIMITS.bodyLength);
 
     return body.trim() === ''
