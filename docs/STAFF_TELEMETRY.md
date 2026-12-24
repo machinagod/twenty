@@ -34,7 +34,7 @@ The data shares the public store's PostHog project. Every event carries
   plus operation and code for GraphQL errors.
 - Session replay, which shows the screen as staff see it, names, emails, NIF,
   phones, addresses and prices included. Only secrets are masked, see below.
-  Images, canvases, iframes and videos are hidden.
+  Images are shown. Canvases, iframes and videos are hidden.
 - The employee: `staff:<email>`, with email and name.
 
 Nothing is captured before sign in, on the sign in, invite, password reset,
@@ -52,8 +52,11 @@ script is loaded from PostHog.
   IBAN or one-time code, and of anything under `data-ph-mask` or `.ph-mask`.
 - Text and remaining inputs: card numbers, IBANs, invite and reset links, secret
   URL parameters, JWTs, bearer tokens, prefixed API keys and long mixed strings.
-- All text and inputs on the settings screens listed in
-  `constants/StaffReplaySecretPathPattern.ts`.
+- All text, inputs and images on the settings screens listed in
+  `constants/StaffReplaySecretPathPattern.ts`, and images under `data-ph-mask`.
+- Image addresses lose signing parameters (token, signature, key, expiry and the
+  like), and one with a credential in its path is dropped. Signed images therefore
+  do not load in playback. CSS background images are not sent.
 - Workflow step panels (`data-ph-mask`) and the two-factor QR code
   (`ph-no-capture`).
 

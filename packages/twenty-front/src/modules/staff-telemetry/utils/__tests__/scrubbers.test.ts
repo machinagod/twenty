@@ -394,7 +394,7 @@ describe('scrubCaptureResult', () => {
 
 describe('maskReplayAttribute', () => {
   it('should hide links and data values', () => {
-    for (const name of ['href', 'src', 'data-value', 'rr_src', 'rr_dataURL']) {
+    for (const name of ['href', 'data-value', 'rr_src', 'rr_dataURL']) {
       expect(maskReplayAttribute(name, 'Hotel Sol')).toBe('');
     }
 

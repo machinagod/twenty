@@ -2,6 +2,8 @@ import { isDefined } from 'twenty-shared/utils';
 
 import { STAFF_TELEMETRY_SAFE_DATA_ATTRIBUTE_VALUE_PATTERN } from '@/staff-telemetry/constants/StaffTelemetrySafeDataAttributeValuePattern';
 import { STAFF_TELEMETRY_SAFE_REPLAY_ATTRIBUTES } from '@/staff-telemetry/constants/StaffTelemetrySafeReplayAttributes';
+import { maskImageSourceSet } from '@/staff-telemetry/utils/maskImageSourceSet';
+import { maskImageUrl } from '@/staff-telemetry/utils/maskImageUrl';
 import { isReplayMaskedElement } from '@/staff-telemetry/utils/isReplayMaskedElement';
 import { maskReplayInput } from '@/staff-telemetry/utils/maskReplayInput';
 import { maskSensitiveText } from '@/staff-telemetry/utils/maskSensitiveText';
@@ -35,6 +37,31 @@ const maskReadableAttribute = (
   }
 };
 
+// The shape of an inline drawing, which is how a QR code is drawn
+const DRAWING_ATTRIBUTES = new Set(['d', 'points']);
+
+const maskImageAttribute = (
+  attribute: string,
+  value: string,
+  element?: Element,
+): string => {
+  try {
+    if (
+      !isDefined(element) ||
+      !element.matches('img, picture > source') ||
+      isReplayMaskedElement(element)
+    ) {
+      return '';
+    }
+
+    return attribute === 'src'
+      ? maskImageUrl(value)
+      : maskImageSourceSet(value);
+  } catch {
+    return '';
+  }
+};
+
 export const maskReplayAttribute = (
   name: string,
   value: string,
@@ -52,6 +79,18 @@ export const maskReplayAttribute = (
 
   if (attribute === 'style') {
     return value.replace(/url\((?:"[^"]*"|'[^']*'|[^)]*)\)/gi, 'none');
+  }
+
+  if (attribute === 'src' || attribute === 'srcset') {
+    return maskImageAttribute(attribute, value, element);
+  }
+
+  if (
+    DRAWING_ATTRIBUTES.has(attribute) &&
+    isDefined(element) &&
+    isReplayMaskedElement(element)
+  ) {
+    return '';
   }
 
   if (READABLE_ATTRIBUTES.has(attribute)) {
