@@ -3,7 +3,10 @@ import { hideText } from '@/staff-telemetry/utils/hideText';
 
 const SECRET_NAME = `[\\w.-]*(?:${STAFF_REPLAY_SECRET_FIELD_PATTERN.source})[\\w.-]*`;
 
-const QUOTED_VALUE = `"(?:[^"\\\\]|\\\\.)*"?|'(?:[^'\\\\]|\\\\.)*'?`;
+// Over as many lines as it takes to close, or to the end where it never does
+const QUOTED_VALUE = ['"', "'", '`']
+  .map((quote) => `${quote}(?:[^${quote}\\\\]|\\\\[\\s\\S])*${quote}?`)
+  .join('|');
 
 // JSON inside a JSON string, its quotes escaped once or more
 const ESCAPED_VALUE = String.raw`(?<slashes>\\+)(?<quote>["'])[\s\S]*?(?:(?<!\\)\k<slashes>\k<quote>|$)`;
@@ -14,9 +17,9 @@ const SECRET_VALUE_PATTERNS = [
     `(?<=["']${SECRET_NAME}\\\\*["']\\s*:\\s*)(?:[[{][\\s\\S]*|${ESCAPED_VALUE}|${QUOTED_VALUE}|[^,}\\]\\s]+)`,
     'gi',
   ),
-  // The same written as code, where only a quoted value is taken for one
+  // The same written as code: a quoted value, or an object or list
   new RegExp(
-    `(?<=\\b${SECRET_NAME}\\s*[:=]\\s*)(?:${ESCAPED_VALUE}|${QUOTED_VALUE})`,
+    `(?<=\\b${SECRET_NAME}\\s*[:=]\\s*)(?:[[{][\\s\\S]*|${ESCAPED_VALUE}|${QUOTED_VALUE})`,
     'gi',
   ),
   /(?<=\b[Bb]asic\s+)(?=[A-Za-z0-9+/]*(?:\d|[a-z][A-Z]|[+/=]))[A-Za-z0-9+/]{8,}={0,2}/g,

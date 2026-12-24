@@ -79,6 +79,8 @@ nothing is sent while a workflow step panel is open.
   `format`, `width`, `height`, `quality`, and `url`, itself filtered), and one
   with a key or token in its path is dropped. Signed images therefore do not load in playback. CSS background images are not sent.
 - Values after secret-named JSON keys or assignments, and `Basic` credentials.
+  A quoted value is masked to its closing quote, across lines. After an object
+  or a list, the rest of the text is masked.
   One list of names serves fields, keys, assignments and log labels:
   `constants/StaffReplaySecretFieldPattern.ts`. NIF is not in it.
 - Everything on workflow, workflow version and workflow run pages.
