@@ -7,6 +7,7 @@ jest.mock('@/staff-telemetry/utils/getBrowserStaffTelemetryConfig', () => ({
 
 describe('initializeStaffTelemetry', () => {
   const originalFetch = window.fetch;
+  const originalConsole = { ...window.console };
   let appFetch: jest.Mock;
 
   beforeEach(() => {
@@ -16,17 +17,19 @@ describe('initializeStaffTelemetry', () => {
 
   afterEach(() => {
     window.fetch = originalFetch;
+    Object.assign(window.console, originalConsole);
   });
 
-  it('should leave fetch alone when telemetry is off', () => {
+  it('should leave fetch and the console alone when telemetry is off', () => {
     jest.mocked(getBrowserStaffTelemetryConfig).mockReturnValue(null);
 
     initializeStaffTelemetry();
 
     expect(window.fetch).toBe(appFetch);
+    expect(window.console.log).toBe(originalConsole.log);
   });
 
-  it('should wrap fetch when telemetry is on', () => {
+  it('should wrap fetch and the console when telemetry is on', () => {
     jest
       .mocked(getBrowserStaffTelemetryConfig)
       .mockReturnValue({ key: 'phc_test', host: 'https://ph.example.com' });
@@ -34,5 +37,6 @@ describe('initializeStaffTelemetry', () => {
     initializeStaffTelemetry();
 
     expect(window.fetch).not.toBe(appFetch);
+    expect(window.console.log).not.toBe(originalConsole.log);
   });
 });

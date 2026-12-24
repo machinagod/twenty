@@ -23,6 +23,7 @@ const createPostHogMock = () => {
     get_distinct_id: jest.fn(() => distinctId),
     capture: jest.fn(),
     captureException: jest.fn(),
+    captureLog: jest.fn(),
     startSessionRecording: jest.fn(),
     stopSessionRecording: jest.fn(),
   };
