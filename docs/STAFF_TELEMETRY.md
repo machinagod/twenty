@@ -57,8 +57,12 @@ script is loaded from PostHog.
 - Image addresses lose signing parameters (token, signature, key, expiry and the
   like), and one with a credential in its path is dropped. Signed images therefore
   do not load in playback. CSS background images are not sent.
-- Workflow step panels (`data-ph-mask`) and the two-factor QR code
-  (`ph-no-capture`).
+- Values after secret-named JSON keys or assignments, and `Basic` credentials.
+- Everything on workflow, workflow version and workflow run pages.
+- Workflow step panels, and while one is open everything rendered outside the app
+  root, such as its menus and full screen editors.
+- JSON fields, two-factor recovery and backup codes (`data-ph-mask`), and the
+  two-factor QR code (`ph-no-capture`).
 
 A new screen that shows a secret needs `data-ph-mask` or a route in that list.
 

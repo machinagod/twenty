@@ -313,4 +313,69 @@ describe('session replay masking', () => {
       'M1 1',
     );
   });
+
+  it.each([
+    '/settings/members',
+    '/settings/members/1',
+    '/objects/workflows',
+    '/object/workflow/1',
+    '/object/workflowRun/1',
+    '/object/workflowVersion/1',
+  ])('should also hide everything on %s', (path) => {
+    window.history.replaceState({}, '', path);
+
+    expect(maskReplayText('Ana', render('<span data-target></span>'))).toBe(
+      '***',
+    );
+  });
+
+  it('should hide what a step panel opens outside the app root', () => {
+    render(
+      '<div id="root"><div data-ph-mask="portals"></div><p>a</p></div><div><span data-target>b</span><img></div>',
+    );
+    const outside = document.querySelector('[data-target]') as Element;
+    const inside = document.querySelector('p') as Element;
+
+    expect(maskReplayText('Ana', outside)).toBe('***');
+    expect(
+      maskReplayAttribute(
+        'src',
+        '/a.png',
+        document.querySelector('img') as Element,
+      ),
+    ).toBe('');
+    expect(maskReplayText('Ana', inside)).toBe('Ana');
+
+    document.querySelector('[data-ph-mask]')?.remove();
+
+    expect(maskReplayText('Ana', outside)).toBe('Ana');
+  });
+
+  it.each([
+    ['{"password":"hunter2","name":"Ana"}', 'hunter2'],
+    ['{"client_secret": "a \\"b\\" c", "name":"Ana"}', 'a \\"b\\" c'],
+    ['{"apiKey":12345,"name":"Ana"}', '12345'],
+    ["{'x-api-key': 'hunter2', 'name':'Ana'}", 'hunter2'],
+    ['{"Authorization":"Token hunter2","name":"Ana"}', 'Token'],
+    ['{"refreshToken": "hunter2', 'hunter2'],
+    ['{"credentials":{"user":"ana","value":"hunter2"}}', 'hunter2'],
+    ["const password = 'hunter2';", 'hunter2'],
+    ['token: "hunter2"', 'hunter2'],
+    ['Authorization: Basic YW5hOmh1bnRlcjI=', 'YW5hOmh1bnRlcjI'],
+  ])('should hide the secret value in %s', (text, secret) => {
+    const masked = maskSensitiveText(text);
+
+    expect(masked).not.toContain(secret);
+    expect(masked).toHaveLength(text.length);
+  });
+
+  it.each([
+    '{"name":"Ana","nif":"123456789"}',
+    'Basic information',
+    'Basic Information about the company',
+    'Token: refresh it tomorrow',
+    'Password reset requested by Ana',
+  ])('should leave %s as it is', (text) => {
+    expect(maskSensitiveText(text)).toBe(text);
+  });
 });

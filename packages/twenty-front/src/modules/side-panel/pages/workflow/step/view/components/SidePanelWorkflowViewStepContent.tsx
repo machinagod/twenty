@@ -22,7 +22,7 @@ export const SidePanelWorkflowViewStepContent = () => {
   }
 
   return (
-    <StyledContainer data-ph-mask>
+    <StyledContainer data-ph-mask="portals">
       <WorkflowStepDetail
         stepId={workflowSelectedNode}
         trigger={flow.trigger}
