@@ -2,6 +2,7 @@ import { isString } from '@sniptt/guards';
 import { isDefined } from 'twenty-shared/utils';
 
 import { type StaffRequestFailure } from '@/staff-telemetry/types/StaffRequestFailure';
+import { redactCredentialPath } from '@/staff-telemetry/utils/redactCredentialPath';
 import { scrubPath } from '@/staff-telemetry/utils/scrubPath';
 
 type InstrumentStaffFetchArgs = {
@@ -41,7 +42,7 @@ export const instrumentStaffFetch = ({
 
         onFailure({
           method: (init?.method ?? request?.method ?? 'GET').toUpperCase(),
-          path: scrubPath(url.pathname),
+          path: redactCredentialPath(scrubPath(url.pathname)),
           status,
           duration_ms: Math.round(performance.now() - startedAt),
         });

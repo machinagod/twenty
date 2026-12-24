@@ -1,5 +1,6 @@
 import { type CapturedNetworkRequest } from 'posthog-js';
 
+import { redactCredentialPath } from '@/staff-telemetry/utils/redactCredentialPath';
 import { scrubUrl } from '@/staff-telemetry/utils/scrubUrl';
 
 export const scrubCapturedNetworkRequest = ({
@@ -10,5 +11,5 @@ export const scrubCapturedNetworkRequest = ({
   ...request
 }: CapturedNetworkRequest): CapturedNetworkRequest => ({
   ...request,
-  name: scrubUrl(request.name),
+  name: redactCredentialPath(scrubUrl(request.name)),
 });
