@@ -2,7 +2,7 @@ import { isDefined } from 'twenty-shared/utils';
 
 import { hideText } from '@/staff-telemetry/utils/hideText';
 
-const IBAN_START_PATTERN = /\b[a-z]{2}\d{2}/gi;
+const IBAN_START_PATTERN = /(?:\b|(?<=\\[nrtbf]))[a-z]{2}\d{2}/gi;
 
 const IBAN_CANDIDATE_PATTERN = /^[a-z]{2}\d{2}(?:[ \u00a0]?[a-z0-9]){11,30}/i;
 
