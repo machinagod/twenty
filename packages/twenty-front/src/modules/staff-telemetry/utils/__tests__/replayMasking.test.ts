@@ -359,11 +359,54 @@ describe('session replay masking', () => {
     '/object/workflow/1',
     '/object/workflowRun/1',
     '/object/workflowVersion/1',
+    '/workflows',
+    '/workflow/20202020-1c25-4d02-bf25-6aeccf7ea419',
   ])('should also hide everything on %s', (path) => {
     window.history.replaceState({}, '', path);
 
     expect(maskReplayText('Ana', render('<span data-target></span>'))).toBe(
       '***',
+    );
+  });
+
+  it.each(['/objects/people', '/workflow-templates', '/settings/experience'])(
+    'should not hide everything on %s',
+    (path) => {
+      window.history.replaceState({}, '', path);
+
+      expect(maskReplayText('Ana', render('<span data-target></span>'))).toBe(
+        'Ana',
+      );
+    },
+  );
+
+  it.each([1, 2])(
+    'should hide secret values in JSON escaped %i times',
+    (depth) => {
+      let text = JSON.stringify({
+        password: 'hun ter "2" x',
+        apiKey: 'abc def',
+        name: 'Ana',
+      });
+
+      for (let level = 0; level < depth; level++) {
+        text = JSON.stringify({ body: text });
+      }
+
+      const masked = maskSensitiveText(text);
+
+      expect(masked).not.toMatch(/hun|ter|abc|def/);
+      expect(masked).toContain('Ana');
+      expect(masked).toHaveLength(text.length);
+    },
+  );
+
+  it('should hide an escaped value that is cut off or written as code', () => {
+    expect(maskSensitiveText('{\\"token\\":\\"hunter two')).not.toContain(
+      'two',
+    );
+    expect(maskSensitiveText('password = \\"hunter two\\"')).not.toContain(
+      'two',
     );
   });
 
