@@ -1,3 +1,4 @@
+import { doNotTranslate } from 'twenty-shared/i18n';
 import { isDefined } from 'twenty-shared/utils';
 
 import { STAFF_TELEMETRY_SAFE_DATA_ATTRIBUTE_VALUE_PATTERN } from '@/staff-telemetry/constants/StaffTelemetrySafeDataAttributeValuePattern';
@@ -27,7 +28,10 @@ const maskReadableAttribute = (
       return '';
     }
 
-    if (attribute === 'value' && element.matches('input, select, textarea')) {
+    if (
+      attribute === 'value' &&
+      element.matches(doNotTranslate('input, select, textarea'))
+    ) {
       return maskReplayInput(value, element);
     }
 
@@ -48,7 +52,7 @@ const maskImageAttribute = (
   try {
     if (
       !isDefined(element) ||
-      !element.matches('img, picture > source') ||
+      !element.matches(doNotTranslate('img, picture > source')) ||
       isReplayMaskedElement(element)
     ) {
       return '';
