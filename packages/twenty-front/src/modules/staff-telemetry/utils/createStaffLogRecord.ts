@@ -4,17 +4,11 @@ import { STAFF_LOG_HIDDEN_TEXT } from '@/staff-telemetry/constants/StaffLogHidde
 import { STAFF_LOG_LIMITS } from '@/staff-telemetry/constants/StaffLogLimits';
 import { STAFF_REPLAY_SECRET_FIELD_PATTERN } from '@/staff-telemetry/constants/StaffReplaySecretFieldPattern';
 import { type StaffConsoleMethod } from '@/staff-telemetry/types/StaffConsoleMethod';
+import { cutLogText } from '@/staff-telemetry/utils/cutLogText';
 import { formatStaffLogArguments } from '@/staff-telemetry/utils/formatStaffLogArguments';
-import { maskSecretShapes } from '@/staff-telemetry/utils/maskSecretShapes';
 import { redactCredentialPath } from '@/staff-telemetry/utils/redactCredentialPath';
 import { scrubLogText } from '@/staff-telemetry/utils/scrubLogText';
 import { scrubUrl } from '@/staff-telemetry/utils/scrubUrl';
-
-// The last word of a cut text may be half a secret no pattern recognises
-const cut = (text: string): string =>
-  text.length > STAFF_LOG_LIMITS.inputLength
-    ? text.slice(0, STAFF_LOG_LIMITS.inputLength).replace(/\S+$/, '')
-    : text;
 
 // Null drops the record: nothing leaves that could not be scrubbed
 export const createStaffLogRecord = (
@@ -23,10 +17,10 @@ export const createStaffLogRecord = (
 ): CaptureLogOptions | null => {
   try {
     let mentionsSecret = false;
-    const text = formatStaffLogArguments(values, (raw) => {
+    const text = formatStaffLogArguments(values, (raw, length) => {
       mentionsSecret ||= STAFF_REPLAY_SECRET_FIELD_PATTERN.test(raw);
 
-      return maskSecretShapes(cut(raw));
+      return scrubLogText(cutLogText(raw, length));
     });
     const level = method === 'log' ? 'info' : method;
 
@@ -40,7 +34,9 @@ export const createStaffLogRecord = (
       };
     }
 
-    const body = scrubLogText(cut(text)).slice(0, STAFF_LOG_LIMITS.bodyLength);
+    const body = scrubLogText(
+      cutLogText(text, STAFF_LOG_LIMITS.inputLength),
+    ).slice(0, STAFF_LOG_LIMITS.bodyLength);
 
     return body.trim() === ''
       ? null
