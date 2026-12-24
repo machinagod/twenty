@@ -36,6 +36,7 @@ export const STAFF_TELEMETRY_SAFE_REPLAY_ATTRIBUTES = new Set([
   'rx',
   'ry',
   'selected',
+  'sizes',
   'stop-color',
   'stroke',
   'stroke-dasharray',

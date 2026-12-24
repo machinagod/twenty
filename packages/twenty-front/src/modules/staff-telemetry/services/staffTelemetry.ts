@@ -1,7 +1,7 @@
 import { type PostHog } from 'posthog-js/dist/module.full.no-external';
-import { doNotTranslate } from 'twenty-shared/i18n';
 import { isDefined } from 'twenty-shared/utils';
 
+import { STAFF_REPLAY_BLOCK_SELECTOR } from '@/staff-telemetry/constants/StaffReplayBlockSelector';
 import { STAFF_TELEMETRY_DISTINCT_ID_PREFIX } from '@/staff-telemetry/constants/StaffTelemetryDistinctIdPrefix';
 import { STAFF_TELEMETRY_SUPER_PROPERTIES } from '@/staff-telemetry/constants/StaffTelemetrySuperProperties';
 import { STAFF_TELEMETRY_UI_HOST } from '@/staff-telemetry/constants/StaffTelemetryUiHost';
@@ -92,9 +92,7 @@ export const createStaffTelemetry = ({
         // Every text and input goes through our functions, which hide secrets only
         maskTextSelector: '*',
         maskTextFn: maskReplayText,
-        blockSelector: doNotTranslate(
-          'img, picture, canvas, iframe, video, object, embed, .ph-no-capture',
-        ),
+        blockSelector: STAFF_REPLAY_BLOCK_SELECTOR,
         captureCanvas: { recordCanvas: false },
         collectFonts: false,
         maskAttributeFn: maskReplayAttribute,

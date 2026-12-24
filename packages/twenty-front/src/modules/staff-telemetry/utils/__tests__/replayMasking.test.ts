@@ -219,4 +219,98 @@ describe('session replay masking', () => {
     expect(maskReplayText('Ana', null)).toBe('***');
     expect(maskReplayInput('Ana')).toBe('***');
   });
+
+  const ORIGIN = window.location.origin;
+
+  it('should show a product photo', () => {
+    const image = render('<img data-target>');
+    const url = 'https://cdn.pt/p/sofa-blue-2024-front-view-large.jpg?w=200';
+
+    expect(maskReplayAttribute('src', url, image)).toBe(url);
+    expect(maskReplayAttribute('src', '/images/a.png', image)).toBe(
+      `${ORIGIN}/images/a.png`,
+    );
+    expect(
+      maskReplayAttribute('src', 'data:image/png;base64,AA==', image),
+    ).toBe('data:image/png;base64,AA==');
+    expect(maskReplayAttribute('sizes', '50vw', image)).toBe('50vw');
+  });
+
+  it('should take the signature off a signed image URL', () => {
+    const image = render('<img data-target>');
+    const signed =
+      'https://a:b@s3.pt/a.jpg?w=1&X-Amz-Signature=1&X-Goog-Date=2&token=3&sig=4&signature=5&key=6&Expires=7&auth=8&jwt=9&Key-Pair-Id=1&access_token=2&apiKey=3#frag';
+
+    expect(maskReplayAttribute('src', signed, image)).toBe(
+      'https://s3.pt/a.jpg?w=1',
+    );
+    expect(
+      maskReplayAttribute(
+        'src',
+        `/_next/image?url=${encodeURIComponent('https://s3.pt/a.jpg?token=1')}&w=64`,
+        image,
+      ),
+    ).toBe(
+      `${ORIGIN}/_next/image?url=${encodeURIComponent('https://s3.pt/a.jpg')}&w=64`,
+    );
+  });
+
+  it.each([
+    '/files/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc/a.png',
+    '/files/0123456789abcdef0123456789abcdef/a.png',
+    '/files/sk_live_abcdefgh/a.png',
+    'blob:https://crm.pt/1',
+    'data:text/html,hello',
+    'ftp://a.pt/a.png',
+    'http://[',
+  ])('should replace the image address %s', (url) => {
+    expect(maskReplayAttribute('src', url, render('<img data-target>'))).toBe(
+      '',
+    );
+  });
+
+  it('should filter every candidate of a source set', () => {
+    const source = render('<picture><source data-target></picture>');
+
+    expect(
+      maskReplayAttribute(
+        'srcset',
+        '/a.jpg?token=1 1x, data:image/png;base64,AA== 2x, blob:x 3x,/b.jpg?w=2',
+        source,
+      ),
+    ).toBe(
+      `${ORIGIN}/a.jpg 1x, data:image/png;base64,AA== 2x, ${ORIGIN}/b.jpg?w=2`,
+    );
+  });
+
+  it('should hide images in masked areas and on secret screens', () => {
+    const qrPath = 'M1 1h1v1h-1z';
+
+    for (const [path, html] of [
+      ['/objects/people', '<div data-ph-mask><img data-target></div>'],
+      ['/settings/profile/two-factor-authentication/TOTP', '<img data-target>'],
+    ]) {
+      window.history.replaceState({}, '', path);
+      const element = render(html);
+
+      expect(maskReplayAttribute('src', '/a.png', element)).toBe('');
+      expect(maskReplayAttribute('srcset', '/a.png 1x', element)).toBe('');
+      expect(maskReplayAttribute('d', qrPath, element)).toBe('');
+      expect(maskReplayAttribute('points', '1,1', element)).toBe('');
+    }
+  });
+
+  it('should hide addresses of things other than images', () => {
+    for (const html of ['<iframe data-target>', '<video data-target>']) {
+      expect(maskReplayAttribute('src', '/a', render(html))).toBe('');
+    }
+
+    expect(maskReplayAttribute('src', '/a.png')).toBe('');
+    expect(maskReplayAttribute('src', '/a.png', {} as unknown as Element)).toBe(
+      '',
+    );
+    expect(maskReplayAttribute('d', 'M1 1', render('<path data-target>'))).toBe(
+      'M1 1',
+    );
+  });
 });
