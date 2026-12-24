@@ -1,15 +1,9 @@
-import { STAFF_REPLAY_SECRET_FIELD_PATTERN } from '@/staff-telemetry/constants/StaffReplaySecretFieldPattern';
-import { hideText } from '@/staff-telemetry/utils/hideText';
-import { maskSensitiveText } from '@/staff-telemetry/utils/maskSensitiveText';
+import { maskBasicCredentials } from '@/staff-telemetry/utils/maskBasicCredentials';
+import { maskCardNumbers } from '@/staff-telemetry/utils/maskCardNumbers';
+import { maskIbans } from '@/staff-telemetry/utils/maskIbans';
+import { maskKeys } from '@/staff-telemetry/utils/maskKeys';
 import { redactCredentialPath } from '@/staff-telemetry/utils/redactCredentialPath';
 import { scrubUrl } from '@/staff-telemetry/utils/scrubUrl';
-
-// Where an unquoted value ends is a guess, and a value can look like a label, so
-// nothing after the first secret label is written back
-const TEXT_AFTER_SECRET_LABEL_PATTERN = new RegExp(
-  `(?<=(?:${STAFF_REPLAY_SECRET_FIELD_PATTERN.source})(?:[\\w.-]*\\s*=|[\\w-]*\\s*:)\\s*)\\S[\\s\\S]*`,
-  'i',
-);
 
 const ABSOLUTE_URL_PATTERN =
   /\b(?:[a-z][a-z0-9+.-]{0,30}:\/\/|data:|blob:)[^\s"'<>\\]+/gi;
@@ -20,9 +14,9 @@ const RELATIVE_QUERY_PATTERN =
 
 const RELATIVE_PATH_PATTERN = /(?<![\w*:/.-])\/[^\s"'<>\\?#]+/g;
 
+// Secrets recognisable by their shape. Named ones never get this far
 export const scrubLogText = (text: string): string =>
-  maskSensitiveText(text)
-    .replace(TEXT_AFTER_SECRET_LABEL_PATTERN, hideText)
+  maskCardNumbers(maskIbans(maskKeys(maskBasicCredentials(text))))
     .replace(ABSOLUTE_URL_PATTERN, (url) => redactCredentialPath(scrubUrl(url)))
     .replace(RELATIVE_QUERY_PATTERN, '')
     .replace(RELATIVE_PATH_PATTERN, redactCredentialPath);

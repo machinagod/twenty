@@ -20,3 +20,9 @@ describe('a value with an unclosed quote', () => {
     expect(createStaffLogRecord('log', [text])?.body).not.toContain('words');
   });
 });
+
+describe('a backslash that opens no quote', () => {
+  it('should leave the text alone', () => {
+    expect(maskSensitiveText('password=\\x')).toBe('password=\\x');
+  });
+});
