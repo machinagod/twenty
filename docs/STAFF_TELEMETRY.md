@@ -55,10 +55,13 @@ nothing is sent while a workflow step panel is open.
   stays off: it cuts and splits records before they can be scrubbed, has no rate
   limit and does not load in the `no-external` bundle. The log `beforeSend` drops
   any record the app did not create, whatever the project settings say.
-- Each record is scrubbed like replay text, then also: values under secret-named
-  keys, everything after the first secret-named label or `name=` (stack traces
-  and `Authorization` and `Cookie` headers included), query strings, fragments, and paths with a key or token.
-  A record that fails to scrub is dropped.
+- A record whose text, arguments or stack mentions a name from
+  `constants/StaffReplaySecretFieldPattern.ts` anywhere is sent only as
+  `[hidden: mentions a secret]`, with its level and the site's address. This
+  includes words that merely contain one, such as `passed` or `discard`.
+- Other records have secrets recognisable by shape masked (tokens, API keys,
+  `Bearer` and `Basic` credentials, cards, IBANs), and query strings, fragments
+  and paths with a key or token removed. A record that fails to scrub is dropped.
 - A record is cut at 2000 characters; 100 records are sent per 10 seconds and the
   rest are lost.
 - Besides the text, a record has the level, the console method, the scrubbed page
@@ -78,7 +81,8 @@ nothing is sent while a workflow step panel is open.
 - Image addresses keep only sizing and format parameters (`w`, `h`, `q`, `fit`,
   `format`, `width`, `height`, `quality`, and `url`, itself filtered), and one
   with a key or token in its path is dropped. Signed images therefore do not load in playback. CSS background images are not sent.
-- Values after secret-named JSON keys or assignments, and `Basic` credentials.
+- Values after secret-named quoted keys, dotted labels (`password.confirm: x`)
+  or quoted assignments, and `Basic` credentials.
   A quoted value is masked to its closing quote, across lines. After an object
   or a list, the rest of the text is masked.
   Every key is read on its own, so an unclosed quote does not expose the next
@@ -107,8 +111,8 @@ A new screen that shows a secret needs `data-ph-mask` or a route in that list.
   name in a path would be sent. A path with a key or token in it is replaced with
   `/redacted`, there and in `staff_request_failed`.
 - Logs are free text: names, emails, NIF, record data and error messages in them
-  are sent. A secret with no recognisable shape and no label next to it (`login
-  failed for hunter2`, or a label some words before the value) is sent too.
+  are sent. A secret with no recognisable shape, in a record that names no secret
+  (`login failed for hunter2`), is sent too.
 - Messages the browser prints itself (failed requests, CSP, unhandled errors) do
   not pass through the console API and are not logs. Uncaught errors are still
   captured as exceptions.
