@@ -34,7 +34,7 @@ export const JsonFieldDisplay = () => {
 
   return (
     <>
-      <div ref={anchorRef} onClick={handleClick}>
+      <div ref={anchorRef} onClick={handleClick} data-ph-mask>
         <JsonDisplay text={value} maxWidth={maxWidth} />
       </div>
       {isJsonTreeViewOpen && (
@@ -42,15 +42,17 @@ export const JsonFieldDisplay = () => {
           anchorElement={anchorRef.current ?? undefined}
           onClickOutside={handleClickOutside}
         >
-          <JsonTree
-            value={fieldValue}
-            emptyArrayLabel={t`Empty Array`}
-            emptyObjectLabel={t`Empty Object`}
-            emptyStringLabel={t`[empty string]`}
-            arrowButtonCollapsedLabel={t`Expand`}
-            arrowButtonExpandedLabel={t`Collapse`}
-            onNodeValueClick={copyToClipboard}
-          />
+          <div data-ph-mask>
+            <JsonTree
+              value={fieldValue}
+              emptyArrayLabel={t`Empty Array`}
+              emptyObjectLabel={t`Empty Object`}
+              emptyStringLabel={t`[empty string]`}
+              arrowButtonCollapsedLabel={t`Expand`}
+              arrowButtonExpandedLabel={t`Collapse`}
+              onNodeValueClick={copyToClipboard}
+            />
+          </div>
         </ExpandedFieldDisplay>
       )}
     </>

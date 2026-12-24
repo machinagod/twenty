@@ -55,7 +55,7 @@ export const TwoFactorAuthenticationBackupCodesDisplay = ({
   };
 
   return (
-    <StyledContainer>
+    <StyledContainer data-ph-mask>
       <StyledCodeGrid>
         {backupCodes.map((backupCode) => (
           <span key={backupCode}>{backupCode}</span>

@@ -265,7 +265,7 @@ export const WorkflowEditActionCode = ({
   };
 
   const fullScreenOverlay = renderFullScreenModal(
-    <div data-globally-prevent-click-outside="true">
+    <div data-globally-prevent-click-outside="true" data-ph-mask>
       <WorkflowEditActionCodeFields
         functionInput={functionInput}
         inputSchema={codeStepInputSchema}

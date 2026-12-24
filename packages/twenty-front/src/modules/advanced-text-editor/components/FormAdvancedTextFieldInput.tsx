@@ -267,7 +267,7 @@ export const FormAdvancedTextFieldInput = ({
   const fullScreenOverlay = isFullScreenEnabled
     ? renderFullScreenModal(
         <div data-globally-prevent-click-outside="true">
-          <StyledFullScreenEditorContainer>
+          <StyledFullScreenEditorContainer data-ph-mask>
             <EditorComponent
               editor={editor}
               readonly={readonly}
