@@ -59,6 +59,9 @@ nothing is sent while a workflow step panel is open.
   `constants/StaffReplaySecretFieldPattern.ts` anywhere is sent only as
   `[hidden: mentions a secret]`, with its level and the site's address. This
   includes words that merely contain one, such as `passed` or `discard`.
+- So is a record joined from more than one piece (several arguments, or a format
+  specifier) where any piece holds a URL, a query or a `/`. That covers most
+  errors logged with a message next to them, since stacks hold addresses.
 - Other records have secrets recognisable by shape masked (tokens, API keys,
   `Bearer` and `Basic` credentials, cards, IBANs), and query strings, fragments
   and paths with a key or token removed. A record that fails to scrub is dropped.
