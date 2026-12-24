@@ -171,7 +171,7 @@ export const SettingsTwoFactorAuthenticationMethod = () => {
                 title={t`Authenticator app`}
                 description={t`Authenticator apps and browser extensions like 1Password, Authy, Microsoft Authenticator, etc. generate one-time passwords that are used as a second factor to verify your identity when prompted during sign-in.`}
               />
-              <StyledQRCodeContainer>
+              <StyledQRCodeContainer className="ph-no-capture">
                 {!twoFactorAuthenticationProvisioningUri ? (
                   <Loader />
                 ) : (

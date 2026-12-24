@@ -138,7 +138,7 @@ export const SidePanelWorkflowRunViewStepContent = () => {
         instanceId: `${workflowRunId}_${workflowSelectedNode}`,
       }}
     >
-      <StyledContainer>
+      <StyledContainer data-ph-mask="portals">
         {shouldFocusNodeTab ? (
           <WorkflowRunStepNodeDetail
             stepId={workflowSelectedNode}

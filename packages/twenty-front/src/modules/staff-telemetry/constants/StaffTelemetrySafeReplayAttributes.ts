@@ -1,5 +1,5 @@
-// Structure and drawing only: titles, labels, links, alt texts and data values
-// can carry customer data, which text masking does not cover.
+// Structure and drawing, sent as they are. Readable text attributes are
+// filtered separately, and links and data values stay hidden.
 export const STAFF_TELEMETRY_SAFE_REPLAY_ATTRIBUTES = new Set([
   '_csstext',
   'charset',
@@ -36,6 +36,7 @@ export const STAFF_TELEMETRY_SAFE_REPLAY_ATTRIBUTES = new Set([
   'rx',
   'ry',
   'selected',
+  'sizes',
   'stop-color',
   'stroke',
   'stroke-dasharray',

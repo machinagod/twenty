@@ -46,7 +46,7 @@ export const TwoFactorAuthenticationRecoveryCodeDisplay = ({
   const formattedExpiresAt = beautifyExactDateTime(expiresAt);
 
   return (
-    <StyledContainer>
+    <StyledContainer data-ph-mask>
       <TwoFactorAuthenticationRecoveryCodeExpiryEffect
         expiresAt={expiresAt}
         onExpire={onExpire}

@@ -153,7 +153,7 @@ export const RawJsonFieldInput = () => {
   };
 
   return (
-    <StyledContainer ref={containerRef}>
+    <StyledContainer ref={containerRef} data-ph-mask>
       {isEditing ? (
         <StyledCodeEditorContainer>
           <CodeEditor

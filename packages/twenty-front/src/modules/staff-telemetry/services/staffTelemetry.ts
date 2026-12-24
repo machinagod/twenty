@@ -1,7 +1,7 @@
 import { type PostHog } from 'posthog-js/dist/module.full.no-external';
-import { doNotTranslate } from 'twenty-shared/i18n';
 import { isDefined } from 'twenty-shared/utils';
 
+import { STAFF_REPLAY_BLOCK_SELECTOR } from '@/staff-telemetry/constants/StaffReplayBlockSelector';
 import { STAFF_TELEMETRY_DISTINCT_ID_PREFIX } from '@/staff-telemetry/constants/StaffTelemetryDistinctIdPrefix';
 import { STAFF_TELEMETRY_SUPER_PROPERTIES } from '@/staff-telemetry/constants/StaffTelemetrySuperProperties';
 import { STAFF_TELEMETRY_UI_HOST } from '@/staff-telemetry/constants/StaffTelemetryUiHost';
@@ -11,6 +11,8 @@ import { type StaffTelemetryConfig } from '@/staff-telemetry/types/StaffTelemetr
 import { getBrowserStaffTelemetryConfig } from '@/staff-telemetry/utils/getBrowserStaffTelemetryConfig';
 import { isStaffTelemetryExcludedPath } from '@/staff-telemetry/utils/isStaffTelemetryExcludedPath';
 import { maskReplayAttribute } from '@/staff-telemetry/utils/maskReplayAttribute';
+import { maskReplayInput } from '@/staff-telemetry/utils/maskReplayInput';
+import { maskReplayText } from '@/staff-telemetry/utils/maskReplayText';
 import { scrubCaptureResult } from '@/staff-telemetry/utils/scrubCaptureResult';
 import { scrubCapturedNetworkRequest } from '@/staff-telemetry/utils/scrubCapturedNetworkRequest';
 
@@ -86,10 +88,11 @@ export const createStaffTelemetry = ({
       advanced_disable_feature_flags: true,
       session_recording: {
         maskAllInputs: true,
+        maskInputFn: maskReplayInput,
+        // Every text and input goes through our functions, which hide secrets only
         maskTextSelector: '*',
-        blockSelector: doNotTranslate(
-          'img, picture, canvas, iframe, video, object, embed, .ph-no-capture',
-        ),
+        maskTextFn: maskReplayText,
+        blockSelector: STAFF_REPLAY_BLOCK_SELECTOR,
         captureCanvas: { recordCanvas: false },
         collectFonts: false,
         maskAttributeFn: maskReplayAttribute,

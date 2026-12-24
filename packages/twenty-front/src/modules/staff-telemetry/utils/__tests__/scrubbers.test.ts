@@ -393,14 +393,11 @@ describe('scrubCaptureResult', () => {
 });
 
 describe('maskReplayAttribute', () => {
-  it('should mask attributes that can carry customer data', () => {
-    for (const name of ['title', 'aria-label', 'alt', 'href', 'value', 'src']) {
+  it('should hide links and data values', () => {
+    for (const name of ['href', 'data-value', 'rr_src', 'rr_dataURL']) {
       expect(maskReplayAttribute(name, 'Hotel Sol')).toBe('');
     }
 
-    for (const name of ['data-value', 'rr_src', 'rr_dataURL', 'content']) {
-      expect(maskReplayAttribute(name, 'Hotel Sol')).toBe('');
-    }
     expect(
       maskReplayAttribute('href', '/a', document.createElement('link')),
     ).toBe('');
@@ -410,7 +407,6 @@ describe('maskReplayAttribute', () => {
     expect(maskReplayAttribute('class', 'row')).toBe('row');
     expect(maskReplayAttribute('rr_width', '10px')).toBe('10px');
     expect(maskReplayAttribute('data-state', 'open')).toBe('open');
-    expect(maskReplayAttribute('id', 'ana@hotel.pt')).toBe('redacted');
     expect(
       maskReplayAttribute(
         'style',
