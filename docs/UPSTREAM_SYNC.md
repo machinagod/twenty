@@ -264,15 +264,17 @@ translation syncs, Release: create, AI Catalog Sync, Blocked Contributors Check.
 After each sync, re-check `gh workflow list` and disable any newly-(re)enabled
 upstream-only workflow that shows red.
 
-Also disabled: **Claude Code Review** (auto PR review). Kept ENABLED: **Build
-Railway image** (the fork's deploy), **Claude Code** (the `@claude` assistant,
-member-gated), and the CI validation suite (**CI Server/Front/Shared/UI/SDK/…**). **CI Utils / danger-js** stays enabled (useful PR-hygiene) but
-*times out* (5-min cap) on a huge sync PR — that red is a one-off, non-blocking
-(`main` is unprotected), and clears on normal PRs.
-Its **congratulate** job (on merge) is gated to `github.repository == 'twentyhq/twenty'`:
-it fetches twenty.com contributor stats, which return HTML for fork authors, so it
-posted a red Danger "node failed" on every merged fork PR. Keep that gate when a
-sync conflicts on `ci-utils.yaml`.
+On 2026-12-24 the rest of the upstream CI was disabled too: only what validates
+our changes and promotes them to production stays on. Enabled:
+
+- **Build Railway image**: the deploy.
+- **CI Server, CI Front, CI Shared, CI UI**: validation of pull requests. There is
+  no run on push to `main` for these (**CI Main** is disabled).
+- **CI Record Scoping** and **CI Railway deploy script**: the fork's own gates.
+- The reusable workflows these call, which never start on their own.
+
+Everything else is disabled. After each sync, re-check `gh workflow list` and
+disable any newly added upstream workflow that has its own trigger.
 
 ### PR previews — none for now (deliberate)
 
