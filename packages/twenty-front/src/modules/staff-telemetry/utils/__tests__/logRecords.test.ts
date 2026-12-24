@@ -91,7 +91,7 @@ describe('createStaffLogRecord', () => {
 
     const body = bodyOf(
       error,
-      { note: `Bearer ${JWT}`, card: CARD },
+      { note: `Bearer ${JWT}` },
       `paid ${CARD}`,
       `http://localhost/file/${file} and /file/${file} /invite/abc123`,
     );
@@ -102,6 +102,31 @@ describe('createStaffLogRecord', () => {
     expect(body).not.toContain('abc123');
     expect(body).toContain('http://localhost/redacted and /redacted');
     expect(body).toContain('Error: boom');
+  });
+
+  it.each([
+    ['a dotted label', ['password.confirm: CANARY']],
+    ['a dotted key', [{ 'user.password.confirm': 'CANARY' }]],
+    ['a quoted key', ['"password": CANARY']],
+    ['a quoted dotted key', ["'password.confirm' = CANARY"]],
+    ['a label far from its value', ['the password is CANARY']],
+    [
+      'a name in the stack only',
+      [
+        Object.assign(new Error('CANARY'), {
+          stack: 'Error: CANARY\n    at getToken (a.js:1:2)',
+        }),
+      ],
+    ],
+    ['a name past the cut', [`CANARY ${'x '.repeat(10_000)} password`]],
+  ])('should replace the whole record for %s', (_, values) => {
+    window.history.pushState({}, '', '/objects/people?q=CANARY');
+
+    expect(createStaffLogRecord('warn', values)).toEqual({
+      body: '[hidden: mentions a secret]',
+      level: 'warn',
+      attributes: { 'url.full': 'http://localhost' },
+    });
   });
 
   it('should cut long records and not split a secret at the cut', () => {

@@ -73,6 +73,21 @@ describe('secret names', () => {
     ).not.toContain('CANARY');
   });
 
+  it.each([
+    'password.confirm: CANARY',
+    'user.password=CANARY',
+    '"password": CANARY',
+    "'password.confirm' = 'CANARY'",
+    '"password" = CANARY',
+    '"user.token": "CANARY"',
+  ])('should mask the dotted or quoted label in replay: %s', (text) => {
+    expect(maskSensitiveText(text)).not.toContain('CANARY');
+  });
+
+  it('should leave prose after a plain label in replay', () => {
+    expect(maskSensitiveText('Password: required')).toBe('Password: required');
+  });
+
   it.each(['shipping', 'spinner', 'nif', 'mapping', 'opinion'])(
     'should not take %s for a secret',
     (name) => {

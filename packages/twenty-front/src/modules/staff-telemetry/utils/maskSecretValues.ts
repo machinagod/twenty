@@ -1,5 +1,6 @@
 import { STAFF_REPLAY_SECRET_FIELD_PATTERN } from '@/staff-telemetry/constants/StaffReplaySecretFieldPattern';
 import { hideText } from '@/staff-telemetry/utils/hideText';
+import { maskBasicCredentials } from '@/staff-telemetry/utils/maskBasicCredentials';
 
 const SECRET_NAME = `[\\w.-]*(?:${STAFF_REPLAY_SECRET_FIELD_PATTERN.source})[\\w.-]*`;
 
@@ -16,7 +17,7 @@ const SECRET_VALUE_RULES = [
   // A JSON key. Where its value is an object or a list, the rest is hidden too
   {
     start: new RegExp(
-      `(?=[^,}\\]\\s])(?<=["']${SECRET_NAME}\\\\*["']\\s*:\\s*)`,
+      `(?=[^,}\\]\\s=>])(?<=["']${SECRET_NAME}\\\\*["']\\s*[:=]\\s*)`,
       'gi',
     ),
     value: new RegExp(
@@ -32,10 +33,15 @@ const SECRET_VALUE_RULES = [
     ),
     value: new RegExp(`[[{][\\s\\S]*|${ESCAPED_VALUE}|${QUOTED_VALUE}`, 'iy'),
   },
+  // A dotted label (`password.confirm: x`) is code, not prose on the screen
+  {
+    start: new RegExp(
+      `(?=[^\\s"'\`\\\\[{=])(?<=(?<![\\w.-])(?=[\\w-]*\\.)${SECRET_NAME}\\s*[:=]\\s*)`,
+      'gi',
+    ),
+    value: /[^\s"',;&})\]]+/y,
+  },
 ];
-
-const BASIC_CREDENTIALS_PATTERN =
-  /(?<=\b[Bb]asic\s+)(?=[A-Za-z0-9+/]*(?:\d|[a-z][A-Z]|[+/=]))[A-Za-z0-9+/]{8,}={0,2}/g;
 
 // Every key is read on its own, from the untouched text: an unclosed quote makes
 // one value run into the next key, whose value must still be hidden
@@ -61,5 +67,5 @@ export const maskSecretValues = (text: string): string => {
     }
   }
 
-  return masked.replace(BASIC_CREDENTIALS_PATTERN, hideText);
+  return maskBasicCredentials(masked);
 };
