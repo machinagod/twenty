@@ -1,7 +1,7 @@
 import { STAFF_REPLAY_SECRET_FIELD_PATTERN } from '@/staff-telemetry/constants/StaffReplaySecretFieldPattern';
 import { hideText } from '@/staff-telemetry/utils/hideText';
 
-const SECRET_NAME = `[\\w.-]*(?:${STAFF_REPLAY_SECRET_FIELD_PATTERN.source}|authorization|cookie|private.?key)[\\w.-]*`;
+const SECRET_NAME = `[\\w.-]*(?:${STAFF_REPLAY_SECRET_FIELD_PATTERN.source})[\\w.-]*`;
 
 const QUOTED_VALUE = `"(?:[^"\\\\]|\\\\.)*"?|'(?:[^'\\\\]|\\\\.)*'?`;
 

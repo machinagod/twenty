@@ -15,7 +15,7 @@ const SAFE_MESSAGE_PATTERNS = [
   String.raw`Cannot (read|set) properties of (undefined|null) \((reading|setting) '${IDENTIFIER}'\)`,
   String.raw`${IDENTIFIER}(\.${IDENTIFIER})* is not (defined|a function|iterable|a constructor)`,
   String.raw`Cannot access '${IDENTIFIER}' before initialization`,
-  'Maximum call stack size exceeded',
+  doNotTranslate('Maximum call stack size exceeded'),
   String.raw`(undefined|null) is not an object \(evaluating '[\w$.?]{1,100}'\)`,
 ].map((pattern) => new RegExp(`^${pattern}$`));
 

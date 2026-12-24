@@ -39,11 +39,32 @@ The data shares the public store's PostHog project. Every event carries
 
 Nothing is captured before sign in, on the sign in, invite, password reset,
 verification, authorization and component preview pages, or while impersonating.
-Query strings, URL fragments, request headers and bodies and the console are not
-sent.
+Query strings, URL fragments and request headers and bodies are not sent.
 
 posthog-js is the `no-external` bundle: the recorder ships with the app and no
 script is loaded from PostHog.
+
+## Console logs
+
+`console.log`, `info`, `debug`, `warn` and `error` go to PostHog Logs as service
+`crm-web`, environment `production`, under the same gating as events. Nothing is
+buffered before sign in. Pages whose replay is fully masked send no logs, and
+nothing is sent while a workflow step panel is open.
+
+- The app wraps the console and calls `captureLog`. PostHog's own console capture
+  stays off: it cuts and splits records before they can be scrubbed, has no rate
+  limit and does not load in the `no-external` bundle. The log `beforeSend` drops
+  any record the app did not create, whatever the project settings say.
+- Each record is scrubbed like replay text, then also: values under secret-named
+  keys or after a secret-named label or `name=`, the rest of the line after an
+  `Authorization` or `Cookie` label, query strings, fragments, and paths with a key or token.
+  A record that fails to scrub is dropped.
+- A record is cut at 2000 characters; 100 records are sent per 10 seconds and the
+  rest are lost.
+- Besides the text, a record has the level, the console method, the scrubbed page
+  address, the employee id and session ids.
+- Browser developer tools show the wrapper as the source line of console messages
+  in production.
 
 ## What replay masks
 
@@ -58,6 +79,8 @@ script is loaded from PostHog.
   `format`, `width`, `height`, `quality`, and `url`, itself filtered), and one
   with a key or token in its path is dropped. Signed images therefore do not load in playback. CSS background images are not sent.
 - Values after secret-named JSON keys or assignments, and `Basic` credentials.
+  One list of names serves fields, keys, assignments and log labels:
+  `constants/StaffReplaySecretFieldPattern.ts`. NIF is not in it.
 - Everything on workflow, workflow version and workflow run pages.
 - Workflow step panels, and while one is open everything rendered outside the app
   root, such as its menus and full screen editors.
@@ -79,3 +102,9 @@ A new screen that shows a secret needs `data-ph-mask` or a route in that list.
   includes the path of every resource in the replay's network timing, so a file
   name in a path would be sent. A path with a key or token in it is replaced with
   `/redacted`, there and in `staff_request_failed`.
+- Logs are free text: names, emails, NIF, record data and error messages in them
+  are sent. A secret with no recognisable shape and no label next to it (`login
+  failed for hunter2`, or a label some words before the value) is sent too.
+- Messages the browser prints itself (failed requests, CSP, unhandled errors) do
+  not pass through the console API and are not logs. Uncaught errors are still
+  captured as exceptions.
