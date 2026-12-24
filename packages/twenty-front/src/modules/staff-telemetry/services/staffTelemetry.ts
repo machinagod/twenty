@@ -11,6 +11,8 @@ import { type StaffTelemetryConfig } from '@/staff-telemetry/types/StaffTelemetr
 import { getBrowserStaffTelemetryConfig } from '@/staff-telemetry/utils/getBrowserStaffTelemetryConfig';
 import { isStaffTelemetryExcludedPath } from '@/staff-telemetry/utils/isStaffTelemetryExcludedPath';
 import { maskReplayAttribute } from '@/staff-telemetry/utils/maskReplayAttribute';
+import { maskReplayInput } from '@/staff-telemetry/utils/maskReplayInput';
+import { maskReplayText } from '@/staff-telemetry/utils/maskReplayText';
 import { scrubCaptureResult } from '@/staff-telemetry/utils/scrubCaptureResult';
 import { scrubCapturedNetworkRequest } from '@/staff-telemetry/utils/scrubCapturedNetworkRequest';
 
@@ -86,7 +88,10 @@ export const createStaffTelemetry = ({
       advanced_disable_feature_flags: true,
       session_recording: {
         maskAllInputs: true,
+        maskInputFn: maskReplayInput,
+        // Every text and input goes through our functions, which hide secrets only
         maskTextSelector: '*',
+        maskTextFn: maskReplayText,
         blockSelector: doNotTranslate(
           'img, picture, canvas, iframe, video, object, embed, .ph-no-capture',
         ),
