@@ -34,6 +34,18 @@ describe('instrumentStaffFetch', () => {
     });
   });
 
+  it('should not report a token carried in a file path', async () => {
+    fetchFunction.mockResolvedValue({ status: 404 });
+
+    await instrumented(
+      `${ORIGIN}/files/eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc/a.pdf`,
+    );
+
+    expect(onFailure).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/redacted' }),
+    );
+  });
+
   it('should read the method and URL from a request object', async () => {
     fetchFunction.mockResolvedValue({ status: 403 });
 

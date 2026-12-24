@@ -436,3 +436,29 @@ describe('scrubCapturedNetworkRequest', () => {
     ).toEqual({ name: `${ORIGIN}/graphql`, duration: 1 });
   });
 });
+
+describe('scrubCapturedNetworkRequest paths', () => {
+  const scrubName = (name: string) =>
+    scrubCapturedNetworkRequest({ name } as never).name;
+
+  const jwt = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxIn0', 'abc'].join('.');
+  const uuid = '20202020-1c25-4d02-bf25-6aeccf7ea419';
+
+  it.each([
+    `/files/attachment/${jwt}/a.pdf`,
+    `/files/attachment/${encodeURIComponent(jwt)}/a.pdf`,
+    '/files/0123456789abcdef0123456789abcdef/a.png',
+    '/files/aB3-dE6_gH9-jK2_mN5-pQ8_sT1-vW4_yZ7/a.png',
+    '/files/sk_live_abcdefgh/a.png',
+  ])('should not send the credential in %s', (path) => {
+    expect(scrubName(`${ORIGIN}${path}`)).toBe(`${ORIGIN}/redacted`);
+    expect(scrubName(path)).toBe('/redacted');
+  });
+
+  it('should keep ordinary paths, without their token query', () => {
+    expect(scrubName(`${ORIGIN}/files/${uuid}/a.png?token=${jwt}`)).toBe(
+      `${ORIGIN}/files/${uuid}/a.png`,
+    );
+    expect(scrubName(`https://cdn.pt/files/${jwt}`)).toBe('https://cdn.pt');
+  });
+});
