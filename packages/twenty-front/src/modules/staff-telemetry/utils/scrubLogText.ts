@@ -4,15 +4,12 @@ import { maskSensitiveText } from '@/staff-telemetry/utils/maskSensitiveText';
 import { redactCredentialPath } from '@/staff-telemetry/utils/redactCredentialPath';
 import { scrubUrl } from '@/staff-telemetry/utils/scrubUrl';
 
-// Log lines are free text, so unlike on screen an unquoted value is masked too
-const UNQUOTED_SECRET_PATTERNS = [
-  // Everything after the label: a header has schemes, pairs and quotes
-  /(?<=(?:authorization|cookie)[\w-]*\s*[:=]\s*)\S[^\n]*/gi,
-  new RegExp(
-    `(?<=(?:${STAFF_REPLAY_SECRET_FIELD_PATTERN.source})[\\w-]*\\s*[:=]\\s*)(?![\\s"'\`\\\\[{*])(?![\\w-]*(?:authorization|cookie)[\\w-]*\\s*[:=])[^\\s"',;&}\\])]+`,
-    'gi',
-  ),
-];
+// Where an unquoted value ends is a guess, and a value can look like a label, so
+// nothing after the first secret label is written back
+const TEXT_AFTER_SECRET_LABEL_PATTERN = new RegExp(
+  `(?<=(?:${STAFF_REPLAY_SECRET_FIELD_PATTERN.source})(?:[\\w.-]*\\s*=|[\\w-]*\\s*:)\\s*)\\S[\\s\\S]*`,
+  'i',
+);
 
 const ABSOLUTE_URL_PATTERN =
   /\b(?:[a-z][a-z0-9+.-]{0,30}:\/\/|data:|blob:)[^\s"'<>\\]+/gi;
@@ -24,10 +21,8 @@ const RELATIVE_QUERY_PATTERN =
 const RELATIVE_PATH_PATTERN = /(?<![\w*:/.-])\/[^\s"'<>\\?#]+/g;
 
 export const scrubLogText = (text: string): string =>
-  UNQUOTED_SECRET_PATTERNS.reduce(
-    (masked, pattern) => masked.replace(pattern, hideText),
-    maskSensitiveText(text),
-  )
+  maskSensitiveText(text)
+    .replace(TEXT_AFTER_SECRET_LABEL_PATTERN, hideText)
     .replace(ABSOLUTE_URL_PATTERN, (url) => redactCredentialPath(scrubUrl(url)))
     .replace(RELATIVE_QUERY_PATTERN, '')
     .replace(RELATIVE_PATH_PATTERN, redactCredentialPath);

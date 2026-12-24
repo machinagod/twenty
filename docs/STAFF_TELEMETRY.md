@@ -56,8 +56,8 @@ nothing is sent while a workflow step panel is open.
   limit and does not load in the `no-external` bundle. The log `beforeSend` drops
   any record the app did not create, whatever the project settings say.
 - Each record is scrubbed like replay text, then also: values under secret-named
-  keys or after a secret-named label or `name=`, the rest of the line after an
-  `Authorization` or `Cookie` label, query strings, fragments, and paths with a key or token.
+  keys, everything after the first secret-named label or `name=` (stack traces
+  and `Authorization` and `Cookie` headers included), query strings, fragments, and paths with a key or token.
   A record that fails to scrub is dropped.
 - A record is cut at 2000 characters; 100 records are sent per 10 seconds and the
   rest are lost.
@@ -81,6 +81,8 @@ nothing is sent while a workflow step panel is open.
 - Values after secret-named JSON keys or assignments, and `Basic` credentials.
   A quoted value is masked to its closing quote, across lines. After an object
   or a list, the rest of the text is masked.
+  Every key is read on its own, so an unclosed quote does not expose the next
+  value.
   One list of names serves fields, keys, assignments and log labels:
   `constants/StaffReplaySecretFieldPattern.ts`. NIF is not in it.
 - Everything on workflow, workflow version and workflow run pages.
