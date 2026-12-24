@@ -54,14 +54,33 @@ describe('createStaffLogRecord', () => {
     ['a quoted cookie header', ['Cookie: a="1"; session=CANARY']],
     ['an authorization header', ['authorization=Token "x" CANARY']],
     ['a set-cookie header', ['Set-Cookie: a=1; Path=/; b=CANARY']],
+    ['a quoted value over lines', ['password="x\nCANARY" done']],
+    ['a quoted value with a line continuation', ['password="x\\\nCANARY"']],
+    ['a JSON value with a line continuation', ['{"token":"x\\\nCANARY"}']],
+    ['a template literal value', ['password=`x\nCANARY`']],
+    ['an object after a name', ['password = { old: "a", next: "CANARY" }']],
+    ['a list after a name', ['tokens: [1,\n "CANARY"]']],
+    ['an object after a quoted key', ["{'secret': {a: 'CANARY'}}"]],
+    ...[
+      'pwd',
+      'senha',
+      'palavra-passe',
+      'palavra passe',
+      'segredo',
+      'chave',
+      'otp',
+      'credential',
+      'userPin',
+      'newPin',
+    ].map((name): [string, unknown[]] => [name, [`${name}=CANARY`]]),
   ])('should hide %s', (_, values) => {
     expect(bodyOf(...values)).not.toContain('CANARY');
   });
 
   it('should keep NIF and words that only contain a secret name', () => {
-    expect(bodyOf('nif: 508000000 shipping: free isPinned=true')).toBe(
-      'nif: 508000000 shipping: free isPinned=true',
-    );
+    const text = 'nif: 508000000 shipping: free isPinned=true mapping=a';
+
+    expect(bodyOf(text)).toBe(text);
   });
 
   it('should hide tokens, cards and credentials in paths', () => {
