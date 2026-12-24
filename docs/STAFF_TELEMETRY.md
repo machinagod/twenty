@@ -54,9 +54,9 @@ script is loaded from PostHog.
   URL parameters, JWTs, bearer tokens, prefixed API keys and long mixed strings.
 - All text, inputs and images on the settings screens listed in
   `constants/StaffReplaySecretPathPattern.ts`, and images under `data-ph-mask`.
-- Image addresses lose signing parameters (token, signature, key, expiry and the
-  like), and one with a credential in its path is dropped. Signed images therefore
-  do not load in playback. CSS background images are not sent.
+- Image addresses keep only sizing and format parameters (`w`, `h`, `q`, `fit`,
+  `format`, `width`, `height`, `quality`, and `url`, itself filtered), and one
+  with a key or token in its path is dropped. Signed images therefore do not load in playback. CSS background images are not sent.
 - Values after secret-named JSON keys or assignments, and `Basic` credentials.
 - Everything on workflow, workflow version and workflow run pages.
 - Workflow step panels, and while one is open everything rendered outside the app
