@@ -77,4 +77,5 @@ A new screen that shows a secret needs `data-ph-mask` or a route in that list.
 - Every workspace member counts as staff, whatever their email domain.
 - URL paths keep record ids and custom object names. On our own origin that
   includes the path of every resource in the replay's network timing, so a file
-  name in a path would be sent.
+  name in a path would be sent. A path with a key or token in it is replaced with
+  `/redacted`, there and in `staff_request_failed`.
