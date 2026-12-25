@@ -60,6 +60,13 @@ workflow run Retry command (#21458) to the standard definition with no backfill,
 workspaces older than it never got the item. If upstream ships its own backfill, drop
 nothing: the command skips a workspace that already has the item.
 
+**2.74.1** holds `restore-member-chat-create-access`. The 2.72.0 switch to chat access
+rules left Member able to create in the chat objects, and nothing else there. On
+2026-12-22 the role's object permissions were removed and put back by hand, which lost
+that access, so members could not attach a chat to a record. The command touches only
+Member's chat object permissions that grant nothing. Keep `2.74.1` in
+`TWENTY_PREVIOUS_VERSIONS` at the next sync, like the two above.
+
 **Dropped commits get pruned, not carried.** The i18n message-compiler fix was a
 custom commit until upstream shipped the same fix; at the 2026-06-24 sync it
 cherry-picked to an empty diff and we `--skip`ped it. At the 2026-07-15 (v2.20.0)
