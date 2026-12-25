@@ -9,8 +9,14 @@
 #   routine  fresh deployment of the server, then the worker
 #   upgrade  for an upstream sync that runs migrations on server boot: raise the
 #            server health-check timeout so Railway does not kill the boot
-#            upgrade, stop the worker, deploy the server and wait for it, always
-#            put the health-check timeout back, and only then deploy the worker
+#            upgrade, stop the worker, deploy the server, stop the old server and
+#            wait for the new one, always put the health-check timeout back, and
+#            only then deploy the worker
+#
+# Without a volume on the server service, Railway keeps the old server running
+# until the new one is healthy. A routine deploy relies on that to drop no
+# request. An upgrade must not: old code would read and write the database while
+# the new version migrates it, so the script stops the old server itself.
 #
 # Fresh deployments (serviceInstanceDeployV2) are used instead of `railway
 # redeploy`, which reuses the previous deployment's settings snapshot and so
@@ -138,35 +144,46 @@ wait_for_deployment() {
   done
 }
 
-stop_worker() {
-  local deployments deployment_id
+# Prints the id of the newest deployment that is running, or nothing.
+active_deployment_id() {
+  local service_id="$1" deployments
 
   deployments=$(graphql \
     'query deployments($input: DeploymentListInput!) { deployments(input: $input, first: 10) { edges { node { id status } } } }' \
-    "$(jq -n --arg projectId "$PROJECT_ID" --arg serviceId "$WORKER_SERVICE_ID" \
+    "$(jq -n --arg projectId "$PROJECT_ID" --arg serviceId "$service_id" \
       --arg environmentId "$ENVIRONMENT_ID" \
-      '{input: {projectId: $projectId, serviceId: $serviceId, environmentId: $environmentId}}')")
+      '{input: {projectId: $projectId, serviceId: $serviceId, environmentId: $environmentId}}')") ||
+    return 1
   # Railway's DeploymentStatusInput no longer has successfulOnly, so filter here:
   # the newest deployment that is running (SUCCESS) is the one to stop.
-  deployment_id=$(jq -r '[.deployments.edges[].node | select(.status == "SUCCESS")][0].id // empty' <<<"$deployments")
+  jq -r '[.deployments.edges[].node | select(.status == "SUCCESS")][0].id // empty' <<<"$deployments"
+}
+
+stop_deployment() {
+  local label="$1" deployment_id="$2"
 
   if [ -z "$deployment_id" ]; then
-    log "worker has no active deployment, nothing to stop"
+    log "${label} has no active deployment, nothing to stop"
     return
   fi
 
   graphql 'mutation stop($id: String!) { deploymentStop(id: $id) }' \
-    "$(jq -n --arg id "$deployment_id" '{id: $id}')" >/dev/null
-  log "worker deployment ${deployment_id} stopped"
+    "$(jq -n --arg id "$deployment_id" '{id: $id}')" >/dev/null || return 1
+  log "${label} deployment ${deployment_id} stopped"
 }
 
 deploy_and_wait() {
-  local label="$1" service_id="$2" deadline_seconds="$3" deployment_id status
+  local label="$1" service_id="$2" deadline_seconds="$3" replaced_deployment_id="${4:-}"
+  local deployment_id status
 
   # Called from `if !`/`||`, where set -e is suspended, so failures are explicit.
   deployment_id=$(deploy_service "$service_id") || return 1
   [ -n "$deployment_id" ] && [ "$deployment_id" != "null" ] || return 1
   log "${label} deployment ${deployment_id} started"
+  # Only once the new deployment is accepted, so a refused one leaves the old running.
+  if [ -n "$replaced_deployment_id" ]; then
+    stop_deployment "old ${label}" "$replaced_deployment_id" || return 1
+  fi
   status=$(wait_for_deployment "$deployment_id" "$deadline_seconds")
   log "${label} deployment ${deployment_id}: ${status}"
   [ "$status" = "SUCCESS" ]
@@ -184,15 +201,19 @@ run_routine() {
 }
 
 run_upgrade() {
+  local old_worker_id old_server_id
+
   # Railway's default 300s health check kills the container mid-upgrade, which
   # leaves orphaned Postgres sessions holding locks that block every retry.
   # Raised before anything else so a refused update leaves nothing changed.
   set_healthcheck_timeout "$SERVER_SERVICE_ID" "$UPGRADE_HEALTHCHECK_TIMEOUT_SECONDS"
   trap restore_server_healthcheck EXIT
 
-  stop_worker
+  old_worker_id=$(active_deployment_id "$WORKER_SERVICE_ID")
+  stop_deployment worker "$old_worker_id"
 
-  if ! deploy_and_wait server "$SERVER_SERVICE_ID" "$SERVER_DEPLOY_DEADLINE_SECONDS"; then
+  old_server_id=$(active_deployment_id "$SERVER_SERVICE_ID")
+  if ! deploy_and_wait server "$SERVER_SERVICE_ID" "$SERVER_DEPLOY_DEADLINE_SECONDS" "$old_server_id"; then
     fail "server upgrade deployment did not succeed; the worker stays stopped. Check the server logs for the failing upgrade step, and pg_stat_activity for orphaned upgrade queries still holding locks before retrying."
   fi
 

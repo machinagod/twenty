@@ -306,12 +306,27 @@ then runs `.github/scripts/railway-deploy.sh` with the `mode` input. It needs re
 secret `RAILWAY_TOKEN` (a Railway *project token* scoped to twenty-crm/production);
 without it the build still runs and the deploy is skipped with a warning.
 
-- **`routine`** (default): a fresh deployment of the server, then the worker.
+- **`routine`** (default): a fresh deployment of the server, then the worker. The
+  old server keeps serving until the new one is healthy, so no request is dropped.
 - **`upgrade`** (every upstream sync): raises the server's Railway health-check
-  timeout to 3600s, stops the worker, deploys the server and waits (up to 70
-  min) for its boot upgrade, **always** puts the timeout back to 300s, then
-  deploys the worker. If the server deployment fails the worker stays stopped
-  and the run fails.
+  timeout to 3600s, stops the worker, deploys the server, stops the old server
+  (so old code never runs against a half-migrated database; the CRM is down
+  meanwhile) and waits (up to 70 min) for the boot upgrade, **always** puts the
+  timeout back to 300s, then deploys the worker. If the server deployment fails
+  the server and the worker stay stopped and the run fails.
+
+A `routine` deploy only avoids downtime with these settings on the `Twenty`
+service:
+
+- **No volume.** Railway never runs two deployments of a service that has one: it
+  stops the old server before the new one boots, even with a health check. Files
+  belong in the S3 bucket (`STORAGE_TYPE=S_3`), so the server needs no volume.
+- **Overlap 15s**, for the edge to move to the new server.
+- **Draining 75s**, longer than `HTTP_SERVER_DRAIN_TIMEOUT_MS` (60s in
+  `drain-http-server.util.ts`), so open requests finish before the old server is
+  killed.
+- **Image auto-updates off** on both services. This workflow already deploys the
+  new image; an auto-update deploys it a second time, and outside `upgrade` mode.
 
 The script drives Railway's public GraphQL API rather than the CLI on purpose:
 `railway redeploy` reuses the previous deployment's settings snapshot (a changed

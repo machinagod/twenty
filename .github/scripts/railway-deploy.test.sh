@@ -38,11 +38,18 @@ case "$query" in
     echo project >>"$STUB_DIR/calls"
     echo "{\"data\":{\"project\":{\"services\":{\"edges\":[{\"node\":{\"id\":\"server-1\",\"name\":\"Twenty\"}},{\"node\":{\"id\":\"worker-1\",\"name\":\"${STUB_WORKER_NAME:-Twenty Worker}\"}}]}}}}" ;;
   *"deployments(input"*)
-    echo "deployments $(jq -r '.input.serviceId' <<<"$variables")" >>"$STUB_DIR/calls"
-    echo '{"data":{"deployments":{"edges":[{"node":{"id":"worker-deployment-failed","status":"FAILED"}},{"node":{"id":"worker-deployment-old","status":"SUCCESS"}}]}}}' ;;
+    service_id=$(jq -r '.input.serviceId' <<<"$variables")
+    echo "deployments $service_id" >>"$STUB_DIR/calls"
+    if [ -n "${STUB_LIST_ERROR:-}" ]; then echo '{"errors":[{"message":"Not Authorized"}]}'; exit; fi
+    echo "{\"data\":{\"deployments\":{\"edges\":[{\"node\":{\"id\":\"${service_id%%-*}-deployment-failed\",\"status\":\"FAILED\"}},{\"node\":{\"id\":\"${service_id%%-*}-deployment-old\",\"status\":\"SUCCESS\"}}]}}}" ;;
   *deploymentStop*)
-    echo "deploymentStop $(jq -r '.id' <<<"$variables")" >>"$STUB_DIR/calls"
-    echo '{"data":{"deploymentStop":true}}' ;;
+    deployment_id=$(jq -r '.id' <<<"$variables")
+    echo "deploymentStop $deployment_id" >>"$STUB_DIR/calls"
+    if [ "${STUB_STOP_ERROR:-}" = "$deployment_id" ]; then
+      echo '{"errors":[{"message":"Not Authorized"}]}'
+    else
+      echo '{"data":{"deploymentStop":true}}'
+    fi ;;
   *serviceInstanceUpdate*)
     echo "serviceInstanceUpdate $(jq -r '.serviceId' <<<"$variables") $(jq -r '.input.healthcheckTimeout' <<<"$variables")" >>"$STUB_DIR/calls"
     if [ -n "${STUB_UPDATE_ERROR:-}" ]; then
@@ -79,7 +86,7 @@ setup() {
   printf 'SUCCESS\n' >"$STUB_DIR/server-statuses"
   printf 'SUCCESS\n' >"$STUB_DIR/worker-statuses"
   : >"$STUB_DIR/calls"
-  unset STUB_DEPLOY_ERROR STUB_UPDATE_ERROR STUB_WORKER_NAME
+  unset STUB_DEPLOY_ERROR STUB_LIST_ERROR STUB_STOP_ERROR STUB_UPDATE_ERROR STUB_WORKER_NAME
 }
 
 teardown() {
@@ -141,7 +148,9 @@ project
 serviceInstanceUpdate server-1 3600
 deployments worker-1
 deploymentStop worker-deployment-old
+deployments server-1
 serviceInstanceDeployV2 server-1
+deploymentStop server-deployment-old
 deployment server-1-deployment DEPLOYING
 deployment server-1-deployment DEPLOYING
 deployment server-1-deployment SUCCESS
@@ -160,7 +169,9 @@ project
 serviceInstanceUpdate server-1 3600
 deployments worker-1
 deploymentStop worker-deployment-old
+deployments server-1
 serviceInstanceDeployV2 server-1
+deploymentStop server-deployment-old
 deployment server-1-deployment DEPLOYING
 deployment server-1-deployment FAILED
 serviceInstanceUpdate server-1 300"
@@ -175,7 +186,36 @@ project
 serviceInstanceUpdate server-1 3600
 deployments worker-1
 deploymentStop worker-deployment-old
+deployments server-1
 serviceInstanceDeployV2 server-1
+serviceInstanceUpdate server-1 300"
+}
+
+should_fail_the_upgrade_when_the_old_server_cannot_be_stopped() {
+  export STUB_STOP_ERROR=server-deployment-old
+  run_deploy upgrade
+  assert_exit_code upgrade-stop-refused 1 &&
+    assert_output_contains upgrade-stop-refused "Not Authorized" &&
+    assert_calls upgrade-stop-refused "projectToken
+project
+serviceInstanceUpdate server-1 3600
+deployments worker-1
+deploymentStop worker-deployment-old
+deployments server-1
+serviceInstanceDeployV2 server-1
+deploymentStop server-deployment-old
+serviceInstanceUpdate server-1 300"
+}
+
+should_deploy_nothing_when_the_running_deployments_cannot_be_read() {
+  export STUB_LIST_ERROR=1
+  run_deploy upgrade
+  assert_exit_code upgrade-list-refused 1 &&
+    assert_output_contains upgrade-list-refused "Not Authorized" &&
+    assert_calls upgrade-list-refused "projectToken
+project
+serviceInstanceUpdate server-1 3600
+deployments worker-1
 serviceInstanceUpdate server-1 300"
 }
 
@@ -243,9 +283,11 @@ should_require_a_token() {
     assert_calls missing-token ""
 }
 
-it "upgrade: stops worker, raises then restores health check" should_stop_worker_raise_healthcheck_and_restore_it_on_upgrade_success
+it "upgrade: stops worker and old server, raises then restores health check" should_stop_worker_raise_healthcheck_and_restore_it_on_upgrade_success
 it "upgrade: failed server keeps worker stopped" should_keep_worker_stopped_and_restore_healthcheck_when_upgrade_fails
 it "upgrade: rejected deploy request still restores health check" should_restore_healthcheck_when_server_deploy_request_is_rejected
+it "upgrade: old server that cannot be stopped fails the deploy" should_fail_the_upgrade_when_the_old_server_cannot_be_stopped
+it "upgrade: unreadable running deployments deploy nothing" should_deploy_nothing_when_the_running_deployments_cannot_be_read
 it "upgrade: refused health-check update changes nothing" should_change_nothing_when_the_healthcheck_update_is_refused
 it "upgrade: unsettled server deployment times out" should_time_out_a_server_deployment_that_never_settles
 it "routine: deploys server then worker" should_deploy_server_then_worker_without_touching_settings_on_routine
