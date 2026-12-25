@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { TokenModule } from 'src/engine/core-modules/auth/token/token.module';
 import { CacheLockModule } from 'src/engine/core-modules/cache-lock/cache-lock.module';
 import { EmailingDomainModule } from 'src/engine/core-modules/emailing-domain/emailing-domain.module';
 import { FileEmailAttachmentModule } from 'src/engine/core-modules/file/file-email-attachment/file-email-attachment.module';
@@ -8,6 +9,7 @@ import { FileModule } from 'src/engine/core-modules/file/file.module';
 import { FilesFieldModule } from 'src/engine/core-modules/file/files-field/files-field.module';
 import { ConnectedAccountMetadataModule } from 'src/engine/metadata-modules/connected-account/connected-account-metadata.module';
 import { ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
+import { MailboxSyncStatusController } from 'src/engine/metadata-modules/message-channel/controllers/mailbox-sync-status.controller';
 import { MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
 import { MessageChannelMetadataService } from 'src/engine/metadata-modules/message-channel/message-channel-metadata.service';
 import { ApplicationMessageChannelsResolver } from 'src/engine/metadata-modules/message-channel/resolvers/application-message-channels.resolver';
@@ -23,6 +25,7 @@ import { ApplicationMessageReadService } from 'src/engine/metadata-modules/messa
 import { ApplicationMessageSendAttachmentsService } from 'src/engine/metadata-modules/message-channel/services/application-message-send-attachments.service';
 import { ApplicationMessageSendService } from 'src/engine/metadata-modules/message-channel/services/application-message-send.service';
 import { ApplicationThreadLatestMessagesService } from 'src/engine/metadata-modules/message-channel/services/application-thread-latest-messages.service';
+import { MailboxSyncStatusService } from 'src/engine/metadata-modules/message-channel/services/mailbox-sync-status.service';
 import { MessageFolderEntity } from 'src/engine/metadata-modules/message-folder/entities/message-folder.entity';
 import { MessagingProviderModule } from 'src/engine/metadata-modules/messaging-provider/messaging-provider.module';
 import { PermissionsModule } from 'src/engine/permissions/permissions.module';
@@ -30,6 +33,7 @@ import { MatchParticipantModule } from 'src/modules/match-participant/match-part
 import { MessagingCommonModule } from 'src/modules/messaging/common/messaging-common.module';
 import { MessagingImportManagerModule } from 'src/modules/messaging/message-import-manager/messaging-import-manager.module';
 import { provideWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/provide-workspace-scoped-repository';
+import { WorkspaceCacheStorageModule } from 'src/engine/workspace-cache-storage/workspace-cache-storage.module';
 import { WorkspaceCacheModule } from 'src/engine/workspace-cache/workspace-cache.module';
 import { ChannelVisibilityModule } from 'src/engine/permissions/channel-visibility/channel-visibility.module';
 
@@ -49,12 +53,16 @@ import { ChannelVisibilityModule } from 'src/engine/permissions/channel-visibili
     MatchParticipantModule,
     EmailingDomainModule,
     WorkspaceCacheModule,
+    WorkspaceCacheStorageModule,
+    TokenModule,
     MessagingProviderModule,
     FileModule,
     FilesFieldModule,
     FileEmailAttachmentModule,
   ],
+  controllers: [MailboxSyncStatusController],
   providers: [
+    MailboxSyncStatusService,
     MessageChannelMetadataService,
     MessageChannelResolver,
     ApplicationMessageChannelsService,
