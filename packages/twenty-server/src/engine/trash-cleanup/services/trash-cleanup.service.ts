@@ -54,6 +54,7 @@ export class TrashCleanupService {
       now: new Date(),
       trashRetentionDays,
     });
+    const failedObjectNames: string[] = [];
     let deletedCount = 0;
 
     for (const objectName of objectNames) {
@@ -65,25 +66,41 @@ export class TrashCleanupService {
       }
 
       const remainingQuota = this.maxRecordsPerWorkspace - deletedCount;
-      const deletedForObject = await this.deleteSoftDeletedRecords({
-        workspaceId,
-        objectName,
-        cutoffDate,
-        remainingQuota,
-      });
 
-      if (deletedForObject > 0) {
-        this.logger.log(
-          `Deleted ${deletedForObject} record(s) from ${objectName} in workspace ${workspaceId}`,
+      // deletedAt has no index, so one large table can time out: the others must still be cleaned
+      try {
+        const deletedForObject = await this.deleteSoftDeletedRecords({
+          workspaceId,
+          objectName,
+          cutoffDate,
+          remainingQuota,
+        });
+
+        if (deletedForObject > 0) {
+          this.logger.log(
+            `Deleted ${deletedForObject} record(s) from ${objectName} in workspace ${workspaceId}`,
+          );
+        }
+
+        deletedCount += deletedForObject;
+      } catch (error) {
+        failedObjectNames.push(objectName);
+        this.logger.error(
+          `Trash cleanup failed for ${objectName} in workspace ${workspaceId}`,
+          error instanceof Error ? error.stack : String(error),
         );
       }
-
-      deletedCount += deletedForObject;
     }
 
     this.logger.log(
       `Deleted ${deletedCount} record(s) from workspace ${workspaceId}`,
     );
+
+    if (failedObjectNames.length > 0) {
+      throw new Error(
+        `Trash cleanup incomplete, failed objects: ${failedObjectNames.join(', ')}`,
+      );
+    }
 
     return deletedCount;
   }
@@ -135,6 +152,10 @@ export class TrashCleanupService {
         });
 
         deleted += recordsToDelete.length;
+
+        if (recordsToDelete.length < take) {
+          break;
+        }
       }
 
       return deleted;
