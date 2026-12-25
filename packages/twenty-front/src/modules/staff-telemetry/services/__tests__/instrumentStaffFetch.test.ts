@@ -59,6 +59,37 @@ describe('instrumentStaffFetch', () => {
     );
   });
 
+  it('should tell only our own server which visit a call belongs to', async () => {
+    const getSessionId = jest.fn<string | undefined, []>(() => 'visit-1');
+    fetchFunction.mockResolvedValue({ status: 200 });
+    instrumented = instrumentStaffFetch({
+      fetchFunction,
+      apiOrigin: ORIGIN,
+      onFailure,
+      getSessionId,
+    });
+    const init = { method: 'POST', headers: { accept: 'text/plain' } };
+
+    await instrumented('/graphql', init);
+    const headers = new Headers(fetchFunction.mock.calls[0][1].headers);
+    expect(headers.get('x-posthog-session-id')).toBe('visit-1');
+    expect(headers.get('accept')).toBe('text/plain');
+    expect(init.headers).toEqual({ accept: 'text/plain' });
+
+    await instrumented('https://api.example.com/graphql', init);
+    expect(fetchFunction.mock.calls[1][1]).toBe(init);
+
+    getSessionId.mockReturnValue(undefined);
+    await instrumented('/graphql', init);
+    expect(fetchFunction.mock.calls[2][1]).toBe(init);
+
+    getSessionId.mockImplementation(() => {
+      throw new Error('not ready');
+    });
+    await instrumented('/graphql', init);
+    expect(fetchFunction.mock.calls[3][1]).toBe(init);
+  });
+
   it('should ignore successes and other origins', async () => {
     fetchFunction.mockResolvedValueOnce({ status: 200 });
     fetchFunction.mockResolvedValueOnce({ status: 500 });

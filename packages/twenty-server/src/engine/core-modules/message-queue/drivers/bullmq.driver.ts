@@ -80,6 +80,7 @@ import {
   type GroupKeyMemoryObservation,
 } from 'src/engine/core-modules/message-queue/utils/build-group-key-memory-observations.util';
 import { MetricsKeys } from 'src/engine/core-modules/metrics/types/metrics-keys.type';
+import { traceJob } from 'src/engine/core-modules/server-telemetry/server-telemetry';
 import { applyWorkspaceSentryContextFromJobData } from 'src/engine/core-modules/sentry/utils/apply-workspace-sentry-context-from-job-data.util';
 import { type TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 
@@ -437,16 +438,24 @@ export class BullMQDriver
           );
 
           try {
-            await handler({
-              data: job.data,
-              id: job.id ?? '',
-              name: job.name,
-              retryLimit: Math.max(0, (job.opts.attempts ?? 1) - 1),
-              attemptsMade: job.attemptsMade,
-              updateData: (data) => job.updateData(data),
-              updateProgress: (progress) => job.updateProgress(progress),
-              abortSignal,
-            });
+            await traceJob(
+              {
+                queueName,
+                name: job.name,
+                attemptsMade: job.attemptsMade,
+              },
+              () =>
+                handler({
+                  data: job.data,
+                  id: job.id ?? '',
+                  name: job.name,
+                  retryLimit: Math.max(0, (job.opts.attempts ?? 1) - 1),
+                  attemptsMade: job.attemptsMade,
+                  updateData: (data) => job.updateData(data),
+                  updateProgress: (progress) => job.updateProgress(progress),
+                  abortSignal,
+                }),
+            );
           } catch (error) {
             if (
               error instanceof MessageQueueException &&

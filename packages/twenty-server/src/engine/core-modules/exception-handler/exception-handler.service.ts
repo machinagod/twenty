@@ -4,6 +4,7 @@ import { type ExceptionHandlerOptions } from 'src/engine/core-modules/exception-
 
 import { ExceptionHandlerDriverInterface } from 'src/engine/core-modules/exception-handler/interfaces';
 import { EXCEPTION_HANDLER_DRIVER } from 'src/engine/core-modules/exception-handler/exception-handler.constants';
+import { reportServerExceptions } from 'src/engine/core-modules/server-telemetry/server-telemetry';
 
 @Injectable()
 export class ExceptionHandlerService {
@@ -17,6 +18,8 @@ export class ExceptionHandlerService {
     exceptions: ReadonlyArray<any>,
     options?: ExceptionHandlerOptions,
   ): string[] {
+    reportServerExceptions(exceptions);
+
     return this.driver.captureExceptions(exceptions, options);
   }
 }

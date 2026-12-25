@@ -1,3 +1,5 @@
+import 'src/instrument-server-telemetry';
+
 import { NestFactory } from '@nestjs/core';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 
@@ -17,6 +19,10 @@ import { setPgDateTypeParser } from 'src/database/pg/set-pg-date-type-parser';
 import { ApplicationRepeatedEventRecorderService } from 'src/engine/core-modules/event-logs/emit/application-repeated-event-recorder.service';
 import { ExceptionHandlerService } from 'src/engine/core-modules/exception-handler/exception-handler.service';
 import { LoggerService } from 'src/engine/core-modules/logger/logger.service';
+import {
+  stopServerTelemetry,
+  traceRequest,
+} from 'src/engine/core-modules/server-telemetry/server-telemetry';
 import { getSessionStorageOptions } from 'src/engine/core-modules/session-storage/session-storage.module-factory';
 import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twenty-config.service';
 import { configTransformers } from 'src/engine/core-modules/twenty-config/utils/config-transformers.util';
@@ -74,6 +80,7 @@ const bootstrap = async () => {
 
   applyCredentialedCors(app, twentyConfigService);
 
+  app.use(traceRequest);
   app.use(session(getSessionStorageOptions(twentyConfigService)));
 
   useContainer(app.select(AppModule), { fallbackOnErrors: true });
@@ -130,6 +137,7 @@ const bootstrap = async () => {
         ]),
       )
       .then(() => app.close())
+      .then(() => stopServerTelemetry())
       .then(() => process.exit(0))
       .catch((error) => {
         logger.error('Application shutdown failed', 'Bootstrap', error);
