@@ -151,6 +151,8 @@ const expectEveryTimEventTitleRestricted = async (
   ).toBe(true);
 };
 
+// The fork hides another member's SUBJECT and METADATA mailboxes from non-admins
+// altogether (docs/RECORD_SCOPING.md); an admin still lists them, masked.
 describe('channel visibility through row level rules (integration)', () => {
   let companyId: string;
   let channelLessMessageId: string;
@@ -276,11 +278,18 @@ describe('channel visibility through row level rules (integration)', () => {
     ).toBe(true);
   });
 
-  it('cannot read subject and text of a metadata channel of another member', async () => {
+  it('hides a metadata channel of another member, and an admin cannot read its subject and text', async () => {
     await setJonyChannelVisibility('METADATA');
+
+    expect(
+      await findMessagesOfChannel({
+        messageChannelId: MESSAGE_CHANNEL_DATA_SEED_IDS.JONY,
+      }),
+    ).toEqual([]);
 
     const messages = await findMessagesOfChannel({
       messageChannelId: MESSAGE_CHANNEL_DATA_SEED_IDS.JONY,
+      token: APPLE_JANE_ADMIN_ACCESS_TOKEN,
     });
 
     expect(messages.length).toBeGreaterThan(0);
@@ -342,39 +351,40 @@ describe('channel visibility through row level rules (integration)', () => {
   it('shows a thread subject only through a message whose subject the reader can read', async () => {
     await setJonyChannelVisibility('METADATA');
 
-    const findJonyMessageThreads = async (token: string) => {
-      const messagesResponse = await makeGraphqlApiRequest(
-        findManyOperationFactory({
-          objectMetadataSingularName: 'message',
-          objectMetadataPluralName: 'messages',
-          gqlFields: 'id messageThreadId',
-          filter: {
-            messageChannelMessageAssociations: {
-              messageChannelId: { eq: MESSAGE_CHANNEL_DATA_SEED_IDS.JONY },
-            },
+    const jonyMessagesResponse = await makeGraphqlApiRequest(
+      findManyOperationFactory({
+        objectMetadataSingularName: 'message',
+        objectMetadataPluralName: 'messages',
+        gqlFields: 'id messageThreadId',
+        filter: {
+          messageChannelMessageAssociations: {
+            messageChannelId: { eq: MESSAGE_CHANNEL_DATA_SEED_IDS.JONY },
           },
-        }),
-        token,
-      );
+        },
+      }),
+      APPLE_JONY_MEMBER_ACCESS_TOKEN,
+    );
 
-      expect(messagesResponse.body.errors).toBeUndefined();
+    expect(jonyMessagesResponse.body.errors).toBeUndefined();
 
-      const messageThreadIds = [
-        ...new Set<string>(
-          messagesResponse.body.data.messages.edges
-            .map(
-              ({ node }: { node: { messageThreadId: string | null } }) =>
-                node.messageThreadId,
-            )
-            .filter(isDefined),
-        ),
-      ];
+    const jonyMessageThreadIds = [
+      ...new Set<string>(
+        jonyMessagesResponse.body.data.messages.edges
+          .map(
+            ({ node }: { node: { messageThreadId: string | null } }) =>
+              node.messageThreadId,
+          )
+          .filter(isDefined),
+      ),
+    ];
+
+    const findJonyMessageThreads = async (token: string) => {
       const messageThreadsResponse = await makeGraphqlApiRequest(
         findManyOperationFactory({
           objectMetadataSingularName: 'messageThread',
           objectMetadataPluralName: 'messageThreads',
           gqlFields: 'id subject messages { edges { node { subject } } }',
-          filter: { id: { in: messageThreadIds } },
+          filter: { id: { in: jonyMessageThreadIds } },
         }),
         token,
       );
@@ -412,12 +422,31 @@ describe('channel visibility through row level rules (integration)', () => {
       ),
     ).toBe(false);
 
+    // The threads the guest still lists are those another readable mailbox shares
     const guestMessageThreads = await findJonyMessageThreads(
       APPLE_PHIL_GUEST_ACCESS_TOKEN,
     );
 
     expect(
-      guestMessageThreads.some(
+      guestMessageThreads.every(
+        ({
+          subject,
+          hasMessageWithReadableSubject,
+        }: {
+          subject: string;
+          hasMessageWithReadableSubject: boolean;
+        }) =>
+          subject !== FIELD_RESTRICTED_ADDITIONAL_PERMISSIONS_REQUIRED &&
+          hasMessageWithReadableSubject,
+      ),
+    ).toBe(true);
+
+    const adminMessageThreads = await findJonyMessageThreads(
+      APPLE_JANE_ADMIN_ACCESS_TOKEN,
+    );
+
+    expect(
+      adminMessageThreads.some(
         ({ subject }: { subject: string }) =>
           subject === FIELD_RESTRICTED_ADDITIONAL_PERMISSIONS_REQUIRED,
       ),
@@ -426,7 +455,7 @@ describe('channel visibility through row level rules (integration)', () => {
     for (const {
       subject,
       hasMessageWithReadableSubject,
-    } of guestMessageThreads) {
+    } of adminMessageThreads) {
       expect(subject !== FIELD_RESTRICTED_ADDITIONAL_PERMISSIONS_REQUIRED).toBe(
         hasMessageWithReadableSubject,
       );
@@ -490,11 +519,18 @@ describe('channel visibility through row level rules (integration)', () => {
     ).toBe(false);
   });
 
-  it('reads the subject but not the text of a subject channel', async () => {
+  it('hides a subject channel of another member, and an admin reads the subject but not the text', async () => {
     await setJonyChannelVisibility('SUBJECT');
+
+    expect(
+      await findMessagesOfChannel({
+        messageChannelId: MESSAGE_CHANNEL_DATA_SEED_IDS.JONY,
+      }),
+    ).toEqual([]);
 
     const messages = await findMessagesOfChannel({
       messageChannelId: MESSAGE_CHANNEL_DATA_SEED_IDS.JONY,
+      token: APPLE_JANE_ADMIN_ACCESS_TOKEN,
     });
 
     expect(messages.length).toBeGreaterThan(0);

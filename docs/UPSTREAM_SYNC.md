@@ -31,6 +31,7 @@ sync crosses v2.46-v2.74:
 | **deploy/telemetry** | Railway deploy config + telemetry-off (via env, not code default) | Disables telemetry through environment, keeps Railway config. |
 | **deploy/fail-closed upgrade** | fix (entrypoint) | `packages/twenty-docker/twenty/entrypoint.sh`: a failed boot `upgrade` exits non-zero (override `UPGRADE_CONTINUE_ON_ERROR=true`), and init/upgrade run with `UPGRADE_PG_DATABASE_TIMEOUT_MS` (default 600000) instead of the 10s runtime timeout. Fixes the v2.20.0 prod incident. Upstream closed our PR #23013 unmerged, so we carry it. |
 | **trash cleanup** | fix (server) | `trash-cleanup.service.ts`: a failing object no longer stops the nightly cleanup of the objects after it; the job still ends as failed and names the object. `PG_DATABASE_PRIMARY_TIMEOUT_MS` on the worker sets how long each lookup may take (default 10s). Drop if upstream ships the same. |
+| **object permission save** | fix (server) | `object-permission.service.ts`: saving a role resends every override, and an unchanged one no longer loses its create flag (chat objects have create without update, so members could no longer attach a chat to a record). Drop if upstream ships the same. |
 | **CI / image build** | GHCR production-image workflow + APP_VERSION semver fix + `railway-deploy.sh` | Builds `ghcr.io/machinagod/twenty:main`; bakes a valid semver `APP_VERSION`. The `deploy` job runs `.github/scripts/railway-deploy.sh` in `routine` or `upgrade` mode through the Railway public API (needs `RAILWAY_TOKEN`); tested by `CI Railway deploy script`. |
 | **record-scoping CI** | `ci-record-scoping.yaml` | Dedicated gate — runs the record-scoping unit + integration tests (Postgres 18/Redis/ClickHouse services) on PRs touching `twenty-orm` and on push to `main`. Catches a silent ORM-chokepoint regression. |
 
@@ -97,9 +98,10 @@ changes that touched the custom surface:
   handler became unreachable and was dropped (upstream's file is back as-is);
   admins now see another member's private content masked like upstream. The
   fork's row rule still hides other members' private mailboxes from non-admins,
-  so upstream's `channel-visibility-rules` and `google/messaging/channel-visibility`
-  integration specs (7 cases expecting masked rows to be listed) fail on the fork
-  by design. Integration tests that insert mailboxes directly must call
+  so the cases of upstream's `channel-visibility-rules`, `google/messaging/channel-visibility`
+  and `timeline-channel-visibility` integration specs that expected a member to list
+  masked rows are changed on the fork: the member lists nothing, and an admin or an
+  API key gets the masked row. Re-apply them on a sync. Integration tests that insert mailboxes directly must call
   `syncChannelVisibilityRules()` (rules and record access groups are precomputed).
 - **Settings > Roles** was rebuilt around object overrides: the object-level
   form is gone, upstream's Enterprise rule page lives in `rule-page/`, and the
@@ -141,9 +143,11 @@ adaptation commit. Upstream changes that touched the custom surface:
   ConditionalRequestConflict retry uses it too.
 - **Workspace migrations**: a `create` action carries `flatEntities`.
 - The `claude.yml` removal commit was skipped (the tag has no such workflow).
-- `twenty-client-sdk`'s generated metadata client stays at upstream's files
-  (its genql index map can only be regenerated against a live v2.74 server);
-  the front client keeps the record-scoping operations.
+- `twenty-client-sdk`'s generated metadata client was regenerated against a v2.74
+  server on 2026-12-25 and holds the record-scoping operations, like the front
+  client. `server-validation` prints the exact diff when it is out of date.
+- The endpoint permission snapshot lists the fork's endpoints
+  (`RecordScopingRuleResolver`, `MailboxSyncStatusController`): keep them on a sync.
 
 **History note (2026-07-15):** the 2026-06-24 v2.14.0 sync was landed as a **merge**
 (`merge: roll fork main back to stable release twenty/v2.14.0`), not the clean
