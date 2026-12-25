@@ -1,3 +1,5 @@
+import 'src/instrument-server-telemetry';
+
 import { NestFactory } from '@nestjs/core';
 
 import { setPgDateTypeParser } from 'src/database/pg/set-pg-date-type-parser';

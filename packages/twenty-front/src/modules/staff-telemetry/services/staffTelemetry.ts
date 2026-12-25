@@ -194,6 +194,9 @@ export const createStaffTelemetry = ({
     }
   };
 
+  const getSessionId = () =>
+    isCapturing ? client?.get_session_id() : undefined;
+
   const captureException = (error: unknown) => {
     if (isCapturing) {
       client?.captureException(error);
@@ -236,6 +239,7 @@ export const createStaffTelemetry = ({
   return {
     sync,
     captureRequestFailure,
+    getSessionId,
     captureException,
     captureConsoleLog,
   };

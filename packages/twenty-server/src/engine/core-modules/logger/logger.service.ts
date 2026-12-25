@@ -8,6 +8,7 @@ import {
 
 import { LOGGER_DRIVER } from 'src/engine/core-modules/logger/logger.constants';
 import { type TwentyLogLevel } from 'src/engine/core-modules/logger/interfaces';
+import { reportServerLog } from 'src/engine/core-modules/server-telemetry/server-telemetry';
 
 type LoggerDriverType = ConsoleLogger & {
   options?: {
@@ -34,6 +35,11 @@ export class LoggerService implements LoggerServiceInterface {
   }
 
   error(message: unknown, category: string, ...optionalParams: unknown[]) {
+    reportServerLog({
+      level: 'error',
+      message,
+      parameters: [category, ...optionalParams],
+    });
     this.driver.error.apply(this.driver, [
       message,
       category,
@@ -42,6 +48,11 @@ export class LoggerService implements LoggerServiceInterface {
   }
 
   warn(message: unknown, category: string, ...optionalParams: unknown[]) {
+    reportServerLog({
+      level: 'warn',
+      message,
+      parameters: [category, ...optionalParams],
+    });
     this.driver.warn.apply(this.driver, [message, category, ...optionalParams]);
   }
 
