@@ -119,3 +119,9 @@ A new screen that shows a secret needs `data-ph-mask` or a route in that list.
 - Messages the browser prints itself (failed requests, CSP, unhandled errors) do
   not pass through the console API and are not logs. Uncaught errors are still
   captured as exceptions.
+
+## Link with the server
+
+API calls to our own origin carry the PostHog session id
+(`x-posthog-session-id`) while an employee is being recorded, so the server can
+note which visit a request belongs to. See `SERVER_TELEMETRY.md`.

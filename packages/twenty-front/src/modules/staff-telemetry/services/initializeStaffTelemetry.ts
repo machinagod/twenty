@@ -17,6 +17,7 @@ export const initializeStaffTelemetry = () => {
     apiOrigin: new URL(REACT_APP_SERVER_BASE_URL, window.location.origin)
       .origin,
     onFailure: staffTelemetry.captureRequestFailure,
+    getSessionId: staffTelemetry.getSessionId,
   });
 
   instrumentStaffConsole({

@@ -21,6 +21,7 @@ const createPostHogMock = () => {
       distinctId = 'anonymous';
     }),
     get_distinct_id: jest.fn(() => distinctId),
+    get_session_id: jest.fn(() => 'visit-1'),
     capture: jest.fn(),
     captureException: jest.fn(),
     captureLog: jest.fn(),
@@ -53,6 +54,7 @@ describe('createStaffTelemetry', () => {
     telemetry.captureRequestFailure(FAILURE);
     telemetry.captureException(new Error('x'));
 
+    expect(telemetry.getSessionId()).toBeUndefined();
     expect(loadPostHog).not.toHaveBeenCalled();
   });
 
@@ -88,6 +90,7 @@ describe('createStaffTelemetry', () => {
       staff: true,
     });
 
+    expect(telemetry.getSessionId()).toBe('visit-1');
     telemetry.captureRequestFailure(FAILURE);
     telemetry.captureException('boom');
 
