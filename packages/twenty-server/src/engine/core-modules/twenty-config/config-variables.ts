@@ -1882,6 +1882,15 @@ export class ConfigVariables {
   @ConfigVariablesMetadata({
     group: ConfigVariablesGroup.SERVER_CONFIG,
     description:
+      'Which iOS apps may open links to this server, as a JSON object served as is at /.well-known/apple-app-site-association. Not served when unset',
+    type: ConfigVariableType.JSON,
+  })
+  @IsOptional()
+  APPLE_APP_SITE_ASSOCIATION?: Record<string, unknown>;
+
+  @ConfigVariablesMetadata({
+    group: ConfigVariablesGroup.SERVER_CONFIG,
+    description:
       'Unique identifier for this server instance, generated as UUID v4 during database seeding and persisted in the database. Can be overridden via the environment when IS_CONFIG_VARIABLES_IN_DB_ENABLED is false.',
     type: ConfigVariableType.STRING,
   })
