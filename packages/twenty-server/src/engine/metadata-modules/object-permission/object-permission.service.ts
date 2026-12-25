@@ -149,9 +149,12 @@ export class ObjectPermissionService {
             ? desired.canDestroyObjectRecords
             : current.canDestroyObjectRecords;
 
+        // The input has no create flag, so it follows an update flag that
+        // changes. Callers resend every override of the role: an unchanged one
+        // must keep its own create flag (chat objects have create without update).
         const effectiveCanCreate =
-          desired.canUpdateObjectRecords !== undefined
-            ? desired.canUpdateObjectRecords
+          effectiveCanUpdate !== current.canUpdateObjectRecords
+            ? effectiveCanUpdate
             : current.canCreateObjectRecords;
 
         const canChanged =
