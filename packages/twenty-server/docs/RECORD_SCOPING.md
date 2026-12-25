@@ -209,8 +209,8 @@ synced by `ChannelVisibilityRuleSyncService`; the 2.64 upgrade revokes role-wide
 access to the channel objects). Both layers apply: upstream masks the content of
 another member's `METADATA`/`SUBJECT` mailbox, and the fork's rule hides those rows
 from non-admins altogether. Upstream's own channel-visibility integration tests
-that expect a member to *see* another member's masked rows therefore fail on the
-fork by design.
+expected a member to *see* another member's masked rows; on the fork those cases
+check that the member sees nothing and that an admin or an API key sees them masked.
 
 - Code: `twenty-orm/record-scoping/utils/build-message-visibility-condition.util.ts`,
   added in `WorkspaceRepository.applyRecordScopingForAlias` next to the rules.
