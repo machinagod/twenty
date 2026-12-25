@@ -64,9 +64,15 @@ export const ObjectOverrideExpandsInPlace: Story = {
     expect(
       canvas.getByRole('button', { name: 'Remove override' }),
     ).toBeVisible();
+    // The fork's record scoping section replaces the New record-level permission button
     expect(
-      canvas.getByRole('button', { name: 'New record-level permission' }),
+      canvas.getByText(
+        'Ability to filter the records a user can interact with.',
+      ),
     ).toBeVisible();
+    expect(
+      canvas.queryByRole('button', { name: 'New record-level permission' }),
+    ).not.toBeInTheDocument();
   },
 };
 
