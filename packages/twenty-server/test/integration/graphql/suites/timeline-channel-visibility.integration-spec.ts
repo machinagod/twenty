@@ -272,34 +272,53 @@ describe('timeline channel visibility through record-level permissions (integrat
     await revokeRoleWideAccessToChannelObjects();
   });
 
-  it('redacts a metadata channel for another member but not for its owner', async () => {
+  // The fork hides another member's METADATA mailbox from non-admins altogether
+  // (docs/RECORD_SCOPING.md); an admin still lists it, masked.
+  it('hides a metadata channel from another member and redacts it for an admin but not for its owner', async () => {
     await setJonyChannelsVisibility({
       messageChannelVisibility: MessageChannelVisibility.METADATA,
       calendarChannelVisibility: CalendarChannelVisibility.METADATA,
     });
 
-    const [memberThreads, ownerThreads, memberEvents, ownerEvents] =
-      await Promise.all([
-        queryThreads(APPLE_PHIL_GUEST_ACCESS_TOKEN),
-        queryThreads(APPLE_JONY_MEMBER_ACCESS_TOKEN),
-        queryCalendarEvents(APPLE_PHIL_GUEST_ACCESS_TOKEN),
-        queryCalendarEvents(APPLE_JONY_MEMBER_ACCESS_TOKEN),
-      ]);
+    const [
+      memberThreads,
+      adminThreads,
+      ownerThreads,
+      memberEvents,
+      ownerEvents,
+    ] = await Promise.all([
+      queryThreads(APPLE_PHIL_GUEST_ACCESS_TOKEN),
+      queryThreads(APPLE_JANE_ADMIN_ACCESS_TOKEN),
+      queryThreads(APPLE_JONY_MEMBER_ACCESS_TOKEN),
+      queryCalendarEvents(APPLE_PHIL_GUEST_ACCESS_TOKEN),
+      queryCalendarEvents(APPLE_JONY_MEMBER_ACCESS_TOKEN),
+    ]);
 
-    expect(memberThreads.timelineThreads).toContainEqual({
+    expect(memberThreads).toEqual({
+      totalNumberOfThreads: 1,
+      timelineThreads: [
+        {
+          id: SHARED_THREAD_ID,
+          subject: 'Marigold shared thread',
+          lastMessageBody: 'Phil body',
+          numberOfMessagesInThread: 1,
+          visibility: MessageChannelVisibility.SHARE_EVERYTHING,
+        },
+      ],
+    });
+    expect(adminThreads.timelineThreads).toContainEqual({
       id: JONY_THREAD_ID,
       subject: RESTRICTED,
       lastMessageBody: RESTRICTED,
       numberOfMessagesInThread: 1,
       visibility: MessageChannelVisibility.METADATA,
     });
-    expect(memberThreads.timelineThreads).toContainEqual({
-      id: SHARED_THREAD_ID,
-      subject: 'Marigold shared thread',
-      lastMessageBody: 'Phil body',
-      numberOfMessagesInThread: 2,
-      visibility: MessageChannelVisibility.SHARE_EVERYTHING,
-    });
+    expect(adminThreads.timelineThreads).toContainEqual(
+      expect.objectContaining({
+        id: SHARED_THREAD_ID,
+        numberOfMessagesInThread: 2,
+      }),
+    );
     expect(ownerThreads.timelineThreads).toContainEqual({
       id: JONY_THREAD_ID,
       subject: JONY_SUBJECT,
