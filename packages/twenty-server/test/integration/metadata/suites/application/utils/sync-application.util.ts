@@ -29,6 +29,8 @@ export const syncApplication = async ({
 }): CommonResponseBody<{
   syncApplication: WorkspaceMigration;
 }> => {
+  await waitForDeferredWorkspaceOperationsOrThrow();
+
   const graphqlOperation = syncApplicationQueryFactory({
     manifest,
     dryRun,
