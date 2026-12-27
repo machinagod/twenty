@@ -73,8 +73,12 @@ jobs:
             ghcr.io/machinagod/twenty:${{ steps.meta.outputs.sha }}
           build-args: |
             APP_VERSION=${{ steps.meta.outputs.version }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Kept beside the image: GitHub's own cache drops these layers when the
+          # checks fill it, and a build without them takes twice as long.
+          cache-from: |
+            type=registry,ref=ghcr.io/machinagod/twenty:buildcache
+            type=gha
+          cache-to: type=registry,ref=ghcr.io/machinagod/twenty:buildcache,mode=max,ignore-error=true
 
   deploy:
     needs: build-push
