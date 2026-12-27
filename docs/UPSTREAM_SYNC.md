@@ -297,6 +297,12 @@ is cancelled, and fails the run. In **CI Front** the two that did
 (`front-sb-build`, `front-build`) run on `ubuntu-latest`. After each sync, check
 the enabled workflows for `-cores` and change any that came back.
 
+**CI Server** installs only the marketplace apps (`packages/twenty-apps/public`)
+that a pull request changes. Upstream installs all of them on every server
+change; we have none installed, and those 21 jobs were the last to finish. The
+app we do run, the Proposal Builder, has its own CI. Keep `changed-only: true`
+and the job's `has_apps` condition on a sync.
+
 ### PR previews — none for now (deliberate)
 
 There is **no PR-preview environment** on the fork, by decision (2026-06-24).
