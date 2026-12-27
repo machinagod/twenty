@@ -291,6 +291,12 @@ our changes and promotes them to production stays on. Enabled:
 Everything else is disabled. After each sync, re-check `gh workflow list` and
 disable any newly added upstream workflow that has its own trigger.
 
+Upstream runs some jobs on paid larger machines (`ubuntu-latest-8-cores` and the
+like) that this account doesn't have. Such a job never starts: it waits 24 hours,
+is cancelled, and fails the run. In **CI Front** the two that did
+(`front-sb-build`, `front-build`) run on `ubuntu-latest`. After each sync, check
+the enabled workflows for `-cores` and change any that came back.
+
 ### PR previews — none for now (deliberate)
 
 There is **no PR-preview environment** on the fork, by decision (2026-06-24).
