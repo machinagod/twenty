@@ -317,10 +317,12 @@ jobs:
     uses: ./.github/workflows/discover-apps.yaml
     with:
       scope: public
-      changed-only: false
+      # Upstream installs every marketplace app here; see "Fork CI / workflows" in docs/UPSTREAM_SYNC.md.
+      changed-only: true
 
   server-apps-install-smoke:
     needs: [discover-public-apps, server-build, pick-runner]
+    if: needs.discover-public-apps.outputs.has_apps == 'true'
     timeout-minutes: 30
     runs-on: ${{ needs.pick-runner.outputs.runner || 'ubuntu-latest' }}
     strategy:
