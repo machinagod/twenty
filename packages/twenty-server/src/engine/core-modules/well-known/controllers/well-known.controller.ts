@@ -1,7 +1,15 @@
-import { Controller, Get, Header, Req, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Header,
+  NotFoundException,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 
 import { type Request } from 'express';
 import { ApiPath } from 'twenty-shared/types';
+import { isDefined } from 'twenty-shared/utils';
 
 import { buildApiCatalog } from 'src/engine/core-modules/well-known/utils/build-api-catalog.util';
 import { buildMcpServerCard } from 'src/engine/core-modules/well-known/utils/build-mcp-server-card.util';
@@ -43,5 +51,20 @@ export class WellKnownController {
   @Header('Cache-Control', DISCOVERY_CACHE_CONTROL)
   getApiCatalog(@Req() request: Request): string {
     return JSON.stringify(buildApiCatalog(getRequestBaseUrl(request)), null, 2);
+  }
+
+  // Apple takes this file only as application/json and without a redirect.
+  @Get('apple-app-site-association')
+  @UseGuards(PublicEndpointGuard, NoPermissionGuard)
+  getAppleAppSiteAssociation() {
+    const appSiteAssociation = this.twentyConfigService.get(
+      'APPLE_APP_SITE_ASSOCIATION',
+    );
+
+    if (!isDefined(appSiteAssociation)) {
+      throw new NotFoundException();
+    }
+
+    return appSiteAssociation;
   }
 }
