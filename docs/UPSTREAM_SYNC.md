@@ -18,10 +18,9 @@ Find the latest stable (non-prerelease) tag:
 
 ## The custom surface (what makes this fork the fork)
 
-As of the 2026-12-21 sync (release tag **`twenty/v2.74.0`** @ `2dd25c552`). The
-v2.57.1 (fork PR #27) and v2.65.0 (fork PR #28) sync branches were never reset onto
-`main` nor deployed, so prod still runs the v2.45 line and the first deploy of this
-sync crosses v2.46-v2.74:
+As of the 2026-12-29 sync (release tag **`twenty/v2.76.0`** @ `eebb06888`), replayed from
+the v2.74.0 line that prod runs (2.74.1). The first deploy of this sync crosses
+v2.75-v2.76:
 
 | Theme | Commits | Notes |
 |-------|---------|-------|
@@ -157,6 +156,21 @@ adaptation commit. Upstream changes that touched the custom surface:
   client. `server-validation` prints the exact diff when it is out of date.
 - The endpoint permission snapshot lists the fork's endpoints
   (`RecordScopingRuleResolver`, `MailboxSyncStatusController`): keep them on a sync.
+
+At the 2026-12-29 (v2.76.0) sync the 70 v2.74.0 commits were replayed one by one,
+then one adaptation commit. Upstream changes that touched the custom surface:
+- **One index for role assignments.** v2.75 replaced `userWorkspaceRoleMap` with
+  `roleIdsByTarget.userWorkspaceId` and dropped `roleIdsWithAllRecordsAccess`.
+  Record scoping and mailbox visibility read `roleIdsByTarget` and
+  `rolesAccess[roleId].canUpdateAllSettings`; a role missing from `rolesAccess` is
+  not an admin, so the restriction stays on.
+- **AI**: `completeTurn` also serves the new `assistant` persona, which upstream
+  leaves out of the second structured-output request; the fork's reply parsing and
+  retry sit inside that condition. The `ai-agent-execution/constants/` files are now
+  named `.constant.ts`.
+- **Settings > Roles** addresses objects and rules by `universalIdentifier`.
+- **Security overrides**: upstream ships the `es-toolkit` and `e2b` fixes, so only
+  the Alpine floors in the server image are left of that commit.
 
 **History note (2026-07-15):** the 2026-06-24 v2.14.0 sync was landed as a **merge**
 (`merge: roll fork main back to stable release twenty/v2.14.0`), not the clean
