@@ -6,6 +6,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { msg } from '@lingui/core/macro';
 
 import { ApplicationAuthorizationService } from 'src/engine/core-modules/application/application-authorization/services/application-authorization.service';
+import { ApiKeyLastUsedService } from 'src/engine/core-modules/api-key/services/api-key-last-used.service';
 import { CoreEntityCacheService } from 'src/engine/core-entity-cache/services/core-entity-cache.service';
 import {
   AuthException,
@@ -147,6 +148,10 @@ describe('JwtAuthStrategy', () => {
     canMemberUseApplication: jest.fn().mockResolvedValue(true),
   };
 
+  const apiKeyLastUsedService = {
+    recordUse: jest.fn().mockResolvedValue(undefined),
+  };
+
   const createStrategy = async () => {
     const module = await Test.createTestingModule({
       providers: [
@@ -172,6 +177,7 @@ describe('JwtAuthStrategy', () => {
           useValue: settingPermissionsService,
         },
         { provide: TwentyConfigService, useValue: twentyConfigService },
+        { provide: ApiKeyLastUsedService, useValue: apiKeyLastUsedService },
         {
           provide: getRepositoryToken(WorkspaceEntity),
           useValue: workspaceRepository,
@@ -246,6 +252,7 @@ describe('JwtAuthStrategy', () => {
           AuthExceptionCode.FORBIDDEN_EXCEPTION,
         ),
       );
+      expect(apiKeyLastUsedService.recordUse).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -278,10 +285,14 @@ describe('JwtAuthStrategy', () => {
           await expect(strategy.validate(payload)).resolves.toMatchObject({
             apiKey: { id: 'api-key-id' },
           });
+          expect(apiKeyLastUsedService.recordUse).toHaveBeenCalledWith(
+            expect.objectContaining({ id: 'api-key-id' }),
+          );
         } else {
           await expect(strategy.validate(payload)).rejects.toThrow(
             'This API Key is expired',
           );
+          expect(apiKeyLastUsedService.recordUse).not.toHaveBeenCalled();
         }
       },
     );

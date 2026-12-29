@@ -1,0 +1,2 @@
+export const ADD_LAST_USED_AT_TO_API_KEY_UPGRADE_COMMAND_NAME =
+  '2.76.1_AddLastUsedAtToApiKeyFastInstanceCommand_1798577101006';

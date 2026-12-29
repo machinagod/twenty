@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { ApiKeyLastUsedModule } from 'src/engine/core-modules/api-key/api-key-last-used.module';
 import { AppTokenEntity } from 'src/engine/core-modules/app-token/app-token.entity';
 import { ApplicationEntity } from 'src/engine/core-modules/application/application.entity';
 import { ServerAdminIdentityAssertionService } from 'src/engine/core-modules/auth/identity-assertion/services/server-admin-identity-assertion.service';
@@ -42,6 +43,7 @@ import { provideWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspac
     SecureHttpClientModule,
     ApplicationAuthorizationModule,
     OAuthClientAccessModule,
+    ApiKeyLastUsedModule,
   ],
   providers: [
     RenewTokenService,

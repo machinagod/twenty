@@ -15,6 +15,7 @@ const meta: Meta<typeof SettingsApiKeysFieldItemTableRow> = {
       name: 'Zapier Api Key',
       expiresAt: getMockedDateWithOffset({ days: 3 }),
       revokedAt: null,
+      lastUsedAt: getMockedDateWithOffset({ hours: -2 }),
       role: {
         id: '1',
         label: 'Admin',
