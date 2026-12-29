@@ -15,6 +15,10 @@ describe('application dependency defaults', () => {
       'c1bef82e20f8e38ed4ef2066c78d2eda',
     );
     expect(standard.yarnLockChecksum).toBe('8aa9bc85a1def536f3b8d295f406b651');
+    // The fork's own patch versions (2.74.1) are never published to npm.
+    const publishedVersions = TWENTY_PREVIOUS_VERSIONS.filter((version) =>
+      version.endsWith('.0'),
+    );
     const standardPackage = JSON.parse(standard.packageJsonContent);
     const customPackage = JSON.parse(custom.packageJsonContent);
     expect(standardPackage.devDependencies).toBeUndefined();
@@ -22,7 +26,7 @@ describe('application dependency defaults', () => {
     expect(customPackage.devDependencies).toEqual({
       react: '19.2.0',
       'react-dom': '19.2.0',
-      'twenty-ui': `~${TWENTY_PREVIOUS_VERSIONS[TWENTY_PREVIOUS_VERSIONS.length - 2]}`,
+      'twenty-ui': `~${publishedVersions[publishedVersions.length - 2]}`,
     });
     expect(customPackage.frontComponentSharedDependencies).toEqual(
       expect.arrayContaining([
