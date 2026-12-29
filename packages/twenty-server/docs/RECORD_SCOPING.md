@@ -34,7 +34,7 @@ combined with AND or OR. Rules apply as soon as they are saved, with no restart.
 
 ### Users with several roles
 
-Since v2.6x a user can hold several roles (`userWorkspaceRoleMap` maps a user
+Since v2.6x a user can hold several roles (`roleIdsByTarget` maps a user
 workspace to a list of role ids) and Twenty grants an operation when any of them
 grants it. Scoping combines the roles per operation (read, update, soft delete,
 destroy), counting only roles that hold that operation on **every record** of the
@@ -149,7 +149,7 @@ is no longer read and can be removed.
    `recordScopingRulesByRoleId`.
 2. **Cache** — `WorkspaceRecordScopingRulesCacheService` groups the workspace's
    rows by role ID. `workspace-orm.manager.ts` reads that key, plus the
-   `userWorkspaceRoleMap`, `roleIdsWithAllRecordsAccess` and `rolesPermissions`
+   `roleIdsByTarget`, `rolesAccess` and `rolesPermissions`
    caches, when a
    workspace ORM context is loaded and stores them as one `recordScoping` field on
    `ORMWorkspaceContext`; `WorkspaceDataSourceService` copies it onto
@@ -218,8 +218,8 @@ check that the member sees nothing and that an admin or an API key sees them mas
   `core.connectedAccount`, so there is no cache to invalidate. Threads are
   reached through `message.messageThreadId` (the association's own
   `messageThreadId` is not populated by the sync).
-- Admins (users with any role that has `canUpdateAllSettings`, i.e.
-  `roleIdsWithAllRecordsAccess`) are not restricted by the fork's rule, so they
+- Admins (users with any role that has `canUpdateAllSettings`, read
+  from `rolesAccess`) are not restricted by the fork's rule, so they
   list every mailbox. Their individual role still masks another member's
   private content as its visibility allows.
 - Since v2.7x upstream reads the person/company timeline (threads, messages,

@@ -28,7 +28,12 @@ const adminAuthContext = {
   workspaceMember: { id: 'wm-admin' },
 } as unknown as WorkspaceAuthContext;
 
-const userWorkspaceRoleMap = {
+const rolesAccess = {
+  'role-admin': { canUpdateAllSettings: true },
+  'role-member': { canUpdateAllSettings: false },
+};
+
+const roleIdsByUserWorkspaceId = {
   'uw-member': ['role-member'],
   'uw-admin': ['role-admin'],
   'uw-member-and-admin': ['role-member', 'role-admin'],
@@ -45,8 +50,8 @@ const build = (
     isStandardObject: true,
     workspaceId: 'workspace-1',
     authContext: memberAuthContext,
-    userWorkspaceRoleMap,
-    adminRoleIds: ['role-admin'],
+    roleIdsByUserWorkspaceId,
+    rolesAccess,
     getStandardTableName: (nameSingular) => TABLES[nameSingular],
     ...overrides,
   });
@@ -63,7 +68,7 @@ describe('isMessageVisibilityObjectName', () => {
 
 describe('isAdminUserWorkspace', () => {
   it('should be true only for a role in the admin set', () => {
-    const base = { userWorkspaceRoleMap, adminRoleIds: ['role-admin'] };
+    const base = { roleIdsByUserWorkspaceId, rolesAccess };
 
     expect(isAdminUserWorkspace({ ...base, userWorkspaceId: 'uw-admin' })).toBe(
       true,
@@ -79,8 +84,8 @@ describe('isAdminUserWorkspace', () => {
   it('should be true when any of the user roles is an admin role', () => {
     expect(
       isAdminUserWorkspace({
-        userWorkspaceRoleMap,
-        adminRoleIds: ['role-admin'],
+        roleIdsByUserWorkspaceId,
+        rolesAccess,
         userWorkspaceId: 'uw-member-and-admin',
       }),
     ).toBe(true);

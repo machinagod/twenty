@@ -7,14 +7,14 @@ import { type AgentResponseSchema } from 'twenty-shared/ai';
 import { type Repository } from 'typeorm';
 
 import { type WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
-import { type AgentRunPersonaService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-persona.service';
+import { type AgentRunTurnStarterRegistryService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-turn-starter-registry.service';
 import {
   AgentRunTurnService,
   type StartedAgentRunTurn,
 } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-turn.service';
 import { type AgentTurnService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-turn.service';
 import { type RunAgentAttachmentService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/run-agent-attachment.service';
-import { STRUCTURED_OUTPUT_MAX_ATTEMPTS } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/structured-output-max-attempts.const';
+import { STRUCTURED_OUTPUT_MAX_ATTEMPTS } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/structured-output-max-attempts.constant';
 import { type AiBillingService } from 'src/engine/metadata-modules/ai/ai-billing/services/ai-billing.service';
 import { AiException } from 'src/engine/metadata-modules/ai/ai.exception';
 
@@ -101,11 +101,11 @@ describe('AgentRunTurnService.completeTurn structured output', () => {
 
     service = new AgentRunTurnService(
       {} as AgentTurnService,
+      {} as AgentRunTurnStarterRegistryService,
       {
         calculateAndBillUsage,
         calculateStepsCost: jest.fn().mockReturnValue(0),
       } as unknown as AiBillingService,
-      {} as AgentRunPersonaService,
       {} as RunAgentAttachmentService,
       {} as Repository<WorkspaceEntity>,
     );

@@ -133,8 +133,8 @@ export class WorkspaceOrmManager {
       featureFlagsMap,
       billingEntitlements,
       recordScopingRulesByRoleId,
-      userWorkspaceRoleMap,
-      roleIdsWithAllRecordsAccess,
+      roleIdsByTarget,
+      rolesAccess,
       rolesPermissions,
     } = await this.workspaceCacheService.getOrRecompute(workspaceId, [
       'flatObjectMetadataMaps',
@@ -144,8 +144,8 @@ export class WorkspaceOrmManager {
       'featureFlagsMap',
       'billingEntitlements',
       'recordScopingRulesByRoleId',
-      'userWorkspaceRoleMap',
-      'roleIdsWithAllRecordsAccess',
+      'roleIdsByTarget',
+      'rolesAccess',
       'rolesPermissions',
     ]);
 
@@ -188,8 +188,8 @@ export class WorkspaceOrmManager {
       recordReadRestrictions,
       recordScoping: {
         rulesByRoleId: recordScopingRulesByRoleId,
-        userWorkspaceRoleMap,
-        roleIdsWithAllRecordsAccess,
+        roleIdsByTarget,
+        rolesAccess,
         rolesPermissions,
       },
     };

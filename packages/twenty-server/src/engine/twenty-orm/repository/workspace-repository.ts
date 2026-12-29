@@ -3014,7 +3014,7 @@ export class WorkspaceRepository<TEntity extends ObjectLiteral = ObjectRecord> {
       objectMetadataId: flatObjectMetadata.id,
       operationType,
       recordScopingRulesByRoleId: recordScoping.rulesByRoleId,
-      userWorkspaceRoleMap: recordScoping.userWorkspaceRoleMap,
+      roleIdsByUserWorkspaceId: recordScoping.roleIdsByTarget.userWorkspaceId,
       rolesPermissions: recordScoping.rolesPermissions,
       authContext: this.options.authContext,
       getRelatedTableName: getTableName,
@@ -3036,8 +3036,8 @@ export class WorkspaceRepository<TEntity extends ObjectLiteral = ObjectRecord> {
         TWENTY_STANDARD_APPLICATION.universalIdentifier,
       workspaceId: internalContext.workspaceId,
       authContext: this.options.authContext,
-      userWorkspaceRoleMap: recordScoping.userWorkspaceRoleMap,
-      adminRoleIds: recordScoping.roleIdsWithAllRecordsAccess,
+      roleIdsByUserWorkspaceId: recordScoping.roleIdsByTarget.userWorkspaceId,
+      rolesAccess: recordScoping.rolesAccess,
       getStandardTableName: (nameSingular) => {
         const objectMetadataId =
           internalContext.objectIdByNameSingular[nameSingular];

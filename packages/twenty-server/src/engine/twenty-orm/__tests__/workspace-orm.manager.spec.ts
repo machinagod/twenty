@@ -6,6 +6,7 @@ import { createEmptyFlatEntityMaps } from 'src/engine/metadata-modules/flat-enti
 import { PrincipalPermissionsReadService } from 'src/engine/permissions/principal-permissions-read.service';
 import { RecordPermissionsReadService } from 'src/engine/permissions/record-permissions-read.service';
 import { WorkspaceDataSourceService } from 'src/engine/twenty-orm/datasource/workspace-data-source.service';
+import { createEmptyRoleIdsByTarget } from 'src/engine/metadata-modules/role-target/utils/create-empty-role-ids-by-target.util';
 import { type RecordScopingRulesByRoleId } from 'src/engine/twenty-orm/record-scoping/types/record-scoping-rule.type';
 import { getWorkspaceContext } from 'src/engine/twenty-orm/storage/orm-workspace-context.storage';
 import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
@@ -95,6 +96,16 @@ describe('workspace context record scoping', () => {
     },
   };
 
+  const ROLE_IDS_BY_TARGET = {
+    ...createEmptyRoleIdsByTarget(),
+    userWorkspaceId: { 'user-workspace-id': ['member-role-id'] },
+  };
+
+  const ROLES_ACCESS = {
+    'admin-role-id': { canUpdateAllSettings: true },
+    'member-role-id': { canUpdateAllSettings: false },
+  };
+
   const buildModule = () =>
     Test.createTestingModule({
       providers: [
@@ -125,8 +136,8 @@ describe('workspace context record scoping', () => {
               featureFlagsMap: {},
               billingEntitlements: {},
               recordScopingRulesByRoleId: memberOwnerRules,
-              userWorkspaceRoleMap: { 'user-workspace-id': ['member-role-id'] },
-              roleIdsWithAllRecordsAccess: ['admin-role-id'],
+              roleIdsByTarget: ROLE_IDS_BY_TARGET,
+              rolesAccess: ROLES_ACCESS,
               rolesPermissions: ROLES_PERMISSIONS,
             }),
           },
@@ -149,8 +160,8 @@ describe('workspace context record scoping', () => {
 
     expect(context.recordScoping).toEqual({
       rulesByRoleId: memberOwnerRules,
-      userWorkspaceRoleMap: { 'user-workspace-id': ['member-role-id'] },
-      roleIdsWithAllRecordsAccess: ['admin-role-id'],
+      roleIdsByTarget: ROLE_IDS_BY_TARGET,
+      rolesAccess: ROLES_ACCESS,
       rolesPermissions: ROLES_PERMISSIONS,
     });
     expect(
@@ -159,8 +170,8 @@ describe('workspace context record scoping', () => {
       'workspace',
       expect.arrayContaining([
         'recordScopingRulesByRoleId',
-        'userWorkspaceRoleMap',
-        'roleIdsWithAllRecordsAccess',
+        'roleIdsByTarget',
+        'rolesAccess',
         'rolesPermissions',
       ]),
     );

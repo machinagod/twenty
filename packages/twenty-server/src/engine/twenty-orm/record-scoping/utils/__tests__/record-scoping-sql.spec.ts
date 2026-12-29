@@ -50,7 +50,7 @@ const applyRecordScoping = (queryBuilder: WorkspaceSelectQueryBuilder) => {
       objectMetadataId,
       recordScopingRulesByRoleId,
       operationType: 'read',
-      userWorkspaceRoleMap: { 'uw-1': ['role-1'] },
+      roleIdsByUserWorkspaceId: { 'uw-1': ['role-1'] },
       rolesPermissions: {
         'role-1': {
           canReadAllRecords: true,

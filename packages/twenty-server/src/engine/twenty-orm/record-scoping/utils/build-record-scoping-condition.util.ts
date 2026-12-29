@@ -6,7 +6,7 @@ import { isDefined } from 'twenty-shared/utils';
 
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
-import { type UserWorkspaceRoleMap } from 'src/engine/metadata-modules/role-target/types/user-workspace-role-map.type';
+import { type RoleIdsByTarget } from 'src/engine/metadata-modules/role-target/types/role-ids-by-target.type';
 import { type RoleRecordsPermissions } from 'src/engine/permissions/types/role-records-permissions.type';
 import {
   type CurrentWorkspaceMemberLike,
@@ -40,7 +40,7 @@ export const buildRecordScopingCondition = ({
   objectMetadataId,
   operationType,
   recordScopingRulesByRoleId,
-  userWorkspaceRoleMap,
+  roleIdsByUserWorkspaceId,
   rolesPermissions,
   authContext,
   getRelatedTableName,
@@ -49,7 +49,7 @@ export const buildRecordScopingCondition = ({
   objectMetadataId: string;
   operationType: ObjectRecordsOperationType;
   recordScopingRulesByRoleId: RecordScopingRulesByRoleId | undefined;
-  userWorkspaceRoleMap: UserWorkspaceRoleMap;
+  roleIdsByUserWorkspaceId: RoleIdsByTarget['userWorkspaceId'];
   rolesPermissions: Record<string, RoleRecordsPermissions>;
   authContext: WorkspaceAuthContext;
   // Escaped, schema-qualified table of an object, for related-record conditions.
@@ -65,7 +65,7 @@ export const buildRecordScopingCondition = ({
     return undefined;
   }
 
-  const roleIds = userWorkspaceRoleMap[authContext.userWorkspaceId] ?? [];
+  const roleIds = roleIdsByUserWorkspaceId[authContext.userWorkspaceId] ?? [];
   const rulesForObjectByRoleId = new Map(
     roleIds.map((roleId) => [
       roleId,

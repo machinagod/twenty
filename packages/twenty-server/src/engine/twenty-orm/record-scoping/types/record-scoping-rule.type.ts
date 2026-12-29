@@ -1,4 +1,6 @@
-import { type UserWorkspaceRoleMap } from 'src/engine/metadata-modules/role-target/types/user-workspace-role-map.type';
+import { type RoleAccess } from 'twenty-shared/application';
+
+import { type RoleIdsByTarget } from 'src/engine/metadata-modules/role-target/types/role-ids-by-target.type';
 import { type RoleRecordsPermissions } from 'src/engine/permissions/types/role-records-permissions.type';
 
 // Clean-room record-level locking (Path B). This module is intentionally
@@ -71,8 +73,8 @@ export type RecordScopingRulesByRoleId = Record<string, RecordScopingRule[]>;
 // clean-room applier never reads the Enterprise permission engine.
 export type RecordScopingWorkspaceContext = {
   rulesByRoleId: RecordScopingRulesByRoleId;
-  userWorkspaceRoleMap: UserWorkspaceRoleMap;
-  roleIdsWithAllRecordsAccess: string[];
+  roleIdsByTarget: RoleIdsByTarget;
+  rolesAccess: Record<string, Pick<RoleAccess, 'canUpdateAllSettings'>>;
   rolesPermissions: Record<string, RoleRecordsPermissions>;
 };
 

@@ -1,8 +1,9 @@
+import { type RoleAccess } from 'twenty-shared/application';
 import { isDefined } from 'twenty-shared/utils';
 
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
-import { type UserWorkspaceRoleMap } from 'src/engine/metadata-modules/role-target/types/user-workspace-role-map.type';
+import { type RoleIdsByTarget } from 'src/engine/metadata-modules/role-target/types/role-ids-by-target.type';
 import { type SQLCondition } from 'src/engine/permissions/types/sql-condition.type';
 import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migration/utils/remove-sql-injection.util';
 
@@ -27,16 +28,16 @@ export const isMessageVisibilityObjectName = (
 // Admin roles (canUpdateAllSettings) read every mailbox in full.
 export const isAdminUserWorkspace = ({
   userWorkspaceId,
-  userWorkspaceRoleMap,
-  adminRoleIds,
+  roleIdsByUserWorkspaceId,
+  rolesAccess,
 }: {
   userWorkspaceId: string;
-  userWorkspaceRoleMap: UserWorkspaceRoleMap;
-  adminRoleIds: string[];
+  roleIdsByUserWorkspaceId: RoleIdsByTarget['userWorkspaceId'];
+  rolesAccess: Record<string, Pick<RoleAccess, 'canUpdateAllSettings'>>;
 }): boolean => {
   // Any admin role is enough: a user's roles grant what any of them grants.
-  return (userWorkspaceRoleMap[userWorkspaceId] ?? []).some((roleId) =>
-    adminRoleIds.includes(roleId),
+  return (roleIdsByUserWorkspaceId[userWorkspaceId] ?? []).some(
+    (roleId) => rolesAccess[roleId]?.canUpdateAllSettings === true,
   );
 };
 
@@ -105,8 +106,8 @@ export const buildMessageVisibilityCondition = ({
   isStandardObject,
   workspaceId,
   authContext,
-  userWorkspaceRoleMap,
-  adminRoleIds,
+  roleIdsByUserWorkspaceId,
+  rolesAccess,
   getStandardTableName,
 }: {
   alias: string;
@@ -114,8 +115,8 @@ export const buildMessageVisibilityCondition = ({
   isStandardObject: boolean;
   workspaceId: string;
   authContext: WorkspaceAuthContext;
-  userWorkspaceRoleMap: UserWorkspaceRoleMap;
-  adminRoleIds: string[];
+  roleIdsByUserWorkspaceId: RoleIdsByTarget['userWorkspaceId'];
+  rolesAccess: Record<string, Pick<RoleAccess, 'canUpdateAllSettings'>>;
   // Escaped, schema-qualified table of a standard object, by name.
   getStandardTableName: (nameSingular: string) => string | undefined;
 }): SQLCondition | undefined => {
@@ -136,8 +137,8 @@ export const buildMessageVisibilityCondition = ({
   if (
     isAdminUserWorkspace({
       userWorkspaceId,
-      userWorkspaceRoleMap,
-      adminRoleIds,
+      roleIdsByUserWorkspaceId,
+      rolesAccess,
     })
   ) {
     return undefined;
