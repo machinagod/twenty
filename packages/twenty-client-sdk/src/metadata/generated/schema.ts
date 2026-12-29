@@ -349,6 +349,7 @@ export interface ApiKey {
     createdAt: Scalars['DateTime']
     expiresAt: Scalars['DateTime']
     id: Scalars['UUID']
+    lastUsedAt?: Scalars['DateTime']
     name: Scalars['String']
     revokedAt?: Scalars['DateTime']
     role: Role
@@ -5434,6 +5435,7 @@ export interface ApiKeyGenqlSelection{
     createdAt?: boolean | number
     expiresAt?: boolean | number
     id?: boolean | number
+    lastUsedAt?: boolean | number
     name?: boolean | number
     revokedAt?: boolean | number
     role?: RoleGenqlSelection

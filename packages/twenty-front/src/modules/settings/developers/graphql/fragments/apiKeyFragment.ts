@@ -6,6 +6,7 @@ export const API_KEY_FRAGMENT = gql`
     name
     expiresAt
     revokedAt
+    lastUsedAt
     role {
       id
       label

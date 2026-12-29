@@ -453,6 +453,7 @@ type ApiKey {
   createdAt: DateTime!
   expiresAt: DateTime!
   id: UUID!
+  lastUsedAt: DateTime
   name: String!
   revokedAt: DateTime
   role: Role!

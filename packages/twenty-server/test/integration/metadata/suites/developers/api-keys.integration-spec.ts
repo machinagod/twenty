@@ -1,4 +1,5 @@
 import { gql } from 'graphql-tag';
+import { generateApiKeyToken } from 'test/integration/graphql/utils/generate-api-key-token.util';
 import { makeMetadataApiRequest } from 'test/integration/metadata/suites/utils/make-metadata-api-request.util';
 import { makeRestApiRequest } from 'test/integration/rest/utils/make-rest-api-request.util';
 
@@ -493,6 +494,74 @@ describe('apiKeysResolver (e2e)', () => {
 
       expect(response.status).toBe(400);
       expect(response.body.messages).toEqual(['Bad Request Exception']);
+    });
+  });
+
+  describe('lastUsedAt', () => {
+    const findApiKeyDates = async (apiKeyId: string) => {
+      const response = await makeMetadataApiRequest({
+        query: gql`
+          query GetApiKey($input: GetApiKeyInput!) {
+            apiKey(input: $input) {
+              lastUsedAt
+              updatedAt
+            }
+          }
+        `,
+        variables: { input: { id: apiKeyId } },
+      });
+
+      return response.body.data.apiKey;
+    };
+
+    it('should be empty until the key authenticates a request, then hold its time', async () => {
+      const expiresAt = '2099-01-01T00:00:00Z';
+      const createResponse = await makeMetadataApiRequest({
+        query: gql`
+          mutation CreateApiKey($input: CreateApiKeyInput!) {
+            createApiKey(input: $input) {
+              id
+            }
+          }
+        `,
+        variables: {
+          input: { name: 'Last used key', expiresAt, roleId: adminRoleId },
+        },
+      });
+      const apiKeyId = createResponse.body.data.createApiKey.id;
+
+      createdApiKeyId = apiKeyId;
+
+      const tokenResponse = await generateApiKeyToken({
+        apiKeyId,
+        expiresAt,
+        accessToken: APPLE_JANE_ADMIN_ACCESS_TOKEN,
+      });
+      const before = await findApiKeyDates(apiKeyId);
+
+      expect(before.lastUsedAt).toBeNull();
+
+      const usedFrom = Date.now();
+      const response = await makeRestApiRequest({
+        method: 'get',
+        path: '/companies?limit=1',
+        bearer: tokenResponse.body.data.generateApiKeyToken.token,
+      });
+
+      expect(response.status).toBe(200);
+
+      // The write is not awaited by the request, so it can land just after it.
+      let after = await findApiKeyDates(apiKeyId);
+
+      for (let attempt = 0; attempt < 20 && !after.lastUsedAt; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        after = await findApiKeyDates(apiKeyId);
+      }
+
+      expect(new Date(after.lastUsedAt).getTime()).toBeGreaterThanOrEqual(
+        usedFrom,
+      );
+      expect(after.updatedAt).toBe(before.updatedAt);
     });
   });
 

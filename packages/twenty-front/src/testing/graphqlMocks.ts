@@ -617,6 +617,7 @@ export const graphqlMocks = {
         name: input.name,
         expiresAt: input.expiresAt,
         revokedAt: null,
+        lastUsedAt: null,
         role: {
           __typename: 'Role',
           id: input.roleId,
@@ -657,6 +658,7 @@ export const graphqlMocks = {
             name: 'Zapier Integration',
             expiresAt: '2100-11-06T23:59:59.825Z',
             revokedAt: MOCKED_DATE,
+            lastUsedAt: null,
             role: {
               __typename: 'Role',
               id: '1',
@@ -676,6 +678,7 @@ export const graphqlMocks = {
             name: variables.input.name || 'Updated API Key',
             expiresAt: '2100-11-06T23:59:59.825Z',
             revokedAt: null,
+            lastUsedAt: null,
             role: {
               __typename: 'Role',
               id: '1',

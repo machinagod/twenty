@@ -6,6 +6,7 @@ import { msg } from '@lingui/core/macro';
 import { type SecretOrKeyProvider, Strategy } from 'passport-jwt';
 import { ApplicationAuthorizationService } from 'src/engine/core-modules/application/application-authorization/services/application-authorization.service';
 import { CoreEntityCacheService } from 'src/engine/core-entity-cache/services/core-entity-cache.service';
+import { ApiKeyLastUsedService } from 'src/engine/core-modules/api-key/services/api-key-last-used.service';
 import { isApiKeyExpired } from 'src/engine/core-modules/api-key/utils/is-api-key-expired.util';
 import {
   AuthException,
@@ -49,6 +50,7 @@ export class JwtAuthStrategy extends PassportStrategy(Strategy, 'jwt') {
     @InjectRepository(WorkspaceEntity)
     private readonly workspaceRepository: Repository<WorkspaceEntity>,
     private readonly oAuthClientAccessService: OAuthClientAccessService,
+    private readonly apiKeyLastUsedService: ApiKeyLastUsedService,
   ) {
     const secretOrKeyProvider: SecretOrKeyProvider = (
       _request,
@@ -105,6 +107,9 @@ export class JwtAuthStrategy extends PassportStrategy(Strategy, 'jwt') {
         AuthExceptionCode.FORBIDDEN_EXCEPTION,
       );
     }
+
+    // Not awaited, so the write adds no latency to the request.
+    void this.apiKeyLastUsedService.recordUse(apiKey);
 
     return { apiKey, workspace, workspaceMemberId: payload.workspaceMemberId };
   }

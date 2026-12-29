@@ -1,0 +1,1 @@
+export const API_KEY_LAST_USED_AT_WRITE_INTERVAL_MS = 5 * 60 * 1000;
