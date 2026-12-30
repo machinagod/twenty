@@ -10,14 +10,15 @@ on:
     branches: [claude/upgrade-overlap]
   workflow_dispatch:
     inputs:
-      from_version:
+      from_tag:
         type: string
         required: false
         default: ''
-        description: 'Upstream version to upgrade from'
+        description: 'Tag of our production image to upgrade from (defaults to main, the last one released)'
 
 permissions:
   contents: read
+  packages: read
 
 defaults:
   run:
@@ -25,7 +26,7 @@ defaults:
 
 env:
   SERVER_BUILD_CACHE_KEY: server-build
-  FROM_VERSION: ${{ inputs.from_version || 'v2.74.0' }}
+  FROM_IMAGE: ghcr.io/machinagod/twenty:${{ inputs.from_tag || 'eb161625' }}
   # Local CI containers only, not real secrets.
   OLD_PG_DATABASE_URL: postgres://postgres:postgres@postgres:5432/default
   OLD_REDIS_URL: redis://redis:6379
@@ -92,6 +93,13 @@ jobs:
       # Phase 1 — Old version (from Docker Hub): seed and sanity check
       # ================================================================
 
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Old version / Start container
         run: |
           docker run -d \
@@ -103,7 +111,7 @@ jobs:
             -e PG_DATABASE_URL=${OLD_PG_DATABASE_URL} \
             -e REDIS_URL=${OLD_REDIS_URL} \
             -e APP_SECRET=${APP_SECRET} \
-            "twentycrm/twenty:${FROM_VERSION}"
+            "$FROM_IMAGE"
 
       - name: Old version / Wait for API ready
         run: |
@@ -138,11 +146,11 @@ jobs:
 
       - name: Old version / Seed dev data
         run: |
-          docker exec twenty-old sh -c "cd /app/packages/twenty-server && yarn command:prod workspace:seed:dev"
+          docker exec twenty-old sh -c "cd /app/packages/twenty-server && yarn command:prod workspace:seed:dev" >seed.log 2>&1 || { tail -100 seed.log; exit 1; }
 
       - name: Old version / Sanity check seeded data
         # Verify the seed populated the database directly via psql — avoids
-        # needing an API token on the old version (v1.22 has no token-mint command).
+        # depending on the API.
         run: |
           COUNT=$(docker exec -e PGPASSWORD=postgres postgres \
             psql -U postgres -d default -tAc \

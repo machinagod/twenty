@@ -32,6 +32,7 @@ command_prod() {
 }
 
 # Printed in every outcome, so a failure can be read without the uploaded logs.
+# shellcheck disable=SC2329
 print_logs() {
   echo "--- traffic"
   cut -c1-600 "$LOGS/traffic.log" | tail -150

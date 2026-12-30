@@ -374,11 +374,11 @@ without it the build still runs and the deploy is skipped with a warning.
   database that is not upgraded yet (`@WasIntroducedInUpgrade` and friends, see
   `packages/twenty-server/docs/UPGRADE_COMMANDS.md`). So **annotate the fork's own
   new columns too**. `followUpgrade` (hook in `main.ts`) makes the serving copy
-  follow the upgrade while it runs. `CI upgrade overlap` rehearses both steps with
-  requests running throughout: run it on every sync branch with `from_version` set
-  to the version prod is on, and don't deploy a sync it fails for. It uses upstream's
-  small demo data, so it cannot show how long a heavy migration locks a table: a
-  request that needs that table waits, and may time out.
+  follow the upgrade while it runs. `CI upgrade overlap` rehearses both steps, from
+  the image prod runs to the branch, with requests running throughout: run it on
+  every sync branch, and don't deploy a sync it fails for. It uses the small demo
+  data, so it cannot show how long a heavy migration locks a table: a request that
+  needs that table waits, and may time out.
 
 Neither mode avoids downtime without these settings on the `Twenty` service:
 
