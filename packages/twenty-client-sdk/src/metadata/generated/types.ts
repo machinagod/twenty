@@ -188,7 +188,7 @@ export default {
         "Analytics": "{\"success\":[1],\"__typename\":[4]}",
         "AnalyticsType": "{}",
         "ApiConfig": "{\"mutationMaximumAffectedRecords\":[9],\"__typename\":[4]}",
-        "ApiKey": "{\"createdAt\":[251],\"expiresAt\":[251],\"id\":[632],\"name\":[4],\"revokedAt\":[251],\"role\":[536],\"updatedAt\":[251],\"__typename\":[4]}",
+        "ApiKey": "{\"createdAt\":[251],\"expiresAt\":[251],\"id\":[632],\"lastUsedAt\":[251],\"name\":[4],\"revokedAt\":[251],\"role\":[536],\"updatedAt\":[251],\"__typename\":[4]}",
         "ApiKeyForRole": "{\"expiresAt\":[251],\"id\":[632],\"name\":[4],\"revokedAt\":[251],\"__typename\":[4]}",
         "ApiKeyToken": "{\"token\":[4],\"__typename\":[4]}",
         "AppConnection": "{\"accessToken\":[4],\"authFailedAt\":[4],\"authFailedReason\":[4],\"externalAccountId\":[4],\"handle\":[4],\"id\":[19],\"logoUrl\":[4],\"name\":[4],\"providerName\":[4],\"providerType\":[4],\"scope\":[198],\"scopes\":[4],\"userWorkspaceId\":[4],\"visibility\":[4],\"workspaceMemberId\":[4],\"__typename\":[4]}",

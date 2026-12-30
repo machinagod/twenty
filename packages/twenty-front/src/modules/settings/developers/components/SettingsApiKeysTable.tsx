@@ -1,4 +1,5 @@
 import { SettingsApiKeysFieldItemTableRow } from '@/settings/developers/components/SettingsApiKeysFieldItemTableRow';
+import { API_KEYS_TABLE_GRID_COLUMNS } from '@/settings/developers/constants/ApiKeysTableGridColumns';
 import { Table } from '@/ui/layout/table/components/Table';
 import { TableBody } from '@/ui/layout/table/components/TableBody';
 import { TableHeader } from '@/ui/layout/table/components/TableHeader';
@@ -14,11 +15,9 @@ export const SettingsApiKeysTable = () => {
 
   const apiKeys = apiKeysData?.apiKeys;
 
-  const gridAutoColumns = '5fr 2fr 3fr 1fr';
-
   return (
     <Table>
-      <TableRow gridAutoColumns={gridAutoColumns}>
+      <TableRow gridAutoColumns={API_KEYS_TABLE_GRID_COLUMNS}>
         <TableHeader>
           <Trans>Name</Trans>
         </TableHeader>
@@ -27,6 +26,9 @@ export const SettingsApiKeysTable = () => {
         </TableHeader>
         <TableHeader>
           <Trans>Expiration</Trans>
+        </TableHeader>
+        <TableHeader>
+          <Trans>Last used</Trans>
         </TableHeader>
         <TableHeader></TableHeader>
       </TableRow>

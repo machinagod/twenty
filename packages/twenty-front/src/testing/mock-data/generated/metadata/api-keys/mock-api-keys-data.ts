@@ -14,6 +14,7 @@ export const mockedApiKeys: Record<string, unknown>[] =
     "createdAt": "2026-02-27T01:17:26.394Z",
     "updatedAt": "2026-02-27T01:17:26.394Z",
     "revokedAt": null,
+    "lastUsedAt": null,
     "role": {
       "__typename": "Role",
       "id": "28f0a741-33c8-4af0-8542-f9ca2ad43285",
