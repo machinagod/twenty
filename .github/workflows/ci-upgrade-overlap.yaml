@@ -26,7 +26,7 @@ defaults:
 
 env:
   SERVER_BUILD_CACHE_KEY: server-build
-  FROM_IMAGE: ghcr.io/machinagod/twenty:${{ inputs.from_tag || 'eb161625' }}
+  FROM_IMAGE: ghcr.io/machinagod/twenty:${{ inputs.from_tag || 'a9967de1' }}
   # Local CI containers only, not real secrets.
   OLD_PG_DATABASE_URL: postgres://postgres:postgres@postgres:5432/default
   OLD_REDIS_URL: redis://redis:6379
