@@ -11,7 +11,7 @@ const [proxyPort, firstPort] = process.argv.slice(2).map(Number);
 const { API_KEY } = process.env;
 const USER = { email: 'tim@apple.dev', password: 'tim@apple.dev' };
 const ORIGIN = 'http://localhost:3000';
-const INTERVAL_MS = 250;
+const INTERVAL_MS = 60;
 const REQUEST_TIMEOUT_MS = 20_000;
 
 let targetPort = firstPort;

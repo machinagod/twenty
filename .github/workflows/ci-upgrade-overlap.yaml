@@ -7,7 +7,7 @@ name: CI upgrade overlap
 
 on:
   push:
-    branches: [claude/upgrade-overlap]
+    branches: ['claude/upgrade-overlap*']
   workflow_dispatch:
     inputs:
       from_tag:
