@@ -303,7 +303,7 @@ should_deploy_nothing_when_the_settings_update_is_refused() {
 }
 
 should_time_out_a_server_deployment_that_never_settles() {
-  printf 'DEPLOYING\n' >"$STUB_DIR/server-statuses"
+  printf 'SUCCESS\nDEPLOYING\n' >"$STUB_DIR/server-statuses"
   SERVER_DEPLOY_DEADLINE_SECONDS=0 run_deploy upgrade
   assert_exit_code upgrade-timeout 1 &&
     assert_output_contains upgrade-timeout "server-1-deployment: TIMEOUT" &&

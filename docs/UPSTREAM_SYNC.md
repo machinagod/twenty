@@ -356,15 +356,31 @@ without it the build still runs and the deploy is skipped with a warning.
 
 - **`routine`** (default): a fresh deployment of the server, then the worker. The
   old server keeps serving until the new one is healthy, so no request is dropped.
-- **`upgrade`** (every upstream sync): raises the server's Railway health-check
-  timeout to 3600s, stops the worker, deploys the server, stops the old server
-  (so old code never runs against a half-migrated database; the CRM is down
-  meanwhile) and waits (up to 70 min) for the boot upgrade, **always** puts the
-  timeout back to 300s, then deploys the worker. If the server deployment fails
-  the server and the worker stay stopped and the run fails.
+- **`upgrade`** (every upstream sync): two server deployments, so that a server
+  always answers and old code never runs against a half-migrated database.
+  1. The new version starts **without** its boot upgrade (start command
+     `node dist/main`, which replaces the image's entrypoint) and takes over from
+     the old server on the database as it is. If it does not start, nothing was
+     upgraded and the old server and worker keep running.
+  2. The start command is put back, the old server is given time to finish, the
+     worker is stopped and the health-check timeout goes up to 3600s. The new
+     version is deployed again, this time with its boot upgrade (up to 70 min),
+     while the first copy keeps serving. Then the worker is deployed.
 
-A `routine` deploy only avoids downtime with these settings on the `Twenty`
-service:
+  Both settings are **always** put back. If the second deployment fails, the worker
+  stays stopped, the first copy keeps serving and the run fails.
+
+  This relies on upstream's own rule for its cloud: a new version must run on a
+  database that is not upgraded yet (`@WasIntroducedInUpgrade` and friends, see
+  `packages/twenty-server/docs/UPGRADE_COMMANDS.md`). So **annotate the fork's own
+  new columns too**. `followUpgrade` (hook in `main.ts`) makes the serving copy
+  follow the upgrade while it runs. `CI upgrade overlap` rehearses both steps with
+  requests running throughout: run it on every sync branch with `from_version` set
+  to the version prod is on, and don't deploy a sync it fails for. It uses upstream's
+  small demo data, so it cannot show how long a heavy migration locks a table: a
+  request that needs that table waits, and may time out.
+
+Neither mode avoids downtime without these settings on the `Twenty` service:
 
 - **No volume.** Railway never runs two deployments of a service that has one: it
   stops the old server before the new one boots, even with a health check. Files

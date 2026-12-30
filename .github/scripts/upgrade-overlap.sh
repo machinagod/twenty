@@ -31,10 +31,21 @@ command_prod() {
   (cd packages/twenty-server && NODE_ENV=development node dist/command/command "$@") >>"$LOGS/upgrade.log" 2>&1
 }
 
+# Printed in every outcome, so a failure can be read without the uploaded logs.
+print_logs() {
+  echo "--- traffic"
+  cut -c1-600 "$LOGS/traffic.log" | tail -150
+  if [ -f "$LOGS/upgrade.log" ]; then
+    echo "--- upgrade (last lines)"
+    grep -vE 'Registered [0-9]+ fast|hidden columns|database\.sample' "$LOGS/upgrade.log" | cut -c1-600 | tail -80
+  fi
+}
+trap print_logs EXIT
+
 node "$SCRIPTS/upgrade-overlap-traffic.mjs" 4000 3000 >"$LOGS/traffic.log" 2>&1 &
 TRAFFIC_PID=$!
 sleep 15
-kill -0 "$TRAFFIC_PID" || { cat "$LOGS/traffic.log"; exit 1; }
+kill -0 "$TRAFFIC_PID"
 
 log "first deployment: the new version on the database as it is"
 start_server 3001
@@ -61,5 +72,4 @@ sleep 20
 curl -fsS -X POST "http://localhost:4000/__stop"
 RESULT=0
 wait "$TRAFFIC_PID" || RESULT=$?
-cut -c1-600 "$LOGS/traffic.log" | tail -150
 exit "$RESULT"

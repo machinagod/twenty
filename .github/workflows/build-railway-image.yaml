@@ -19,7 +19,7 @@ on:
         required: false
         default: main
       mode:
-        description: "routine: fresh deploy of server then worker. upgrade: for an upstream sync — raises the server health-check timeout for the boot upgrade, stops the worker, deploys the server, restores the timeout, then the worker."
+        description: "routine: fresh deploy of server then worker. upgrade: for an upstream sync — deploys the server without its boot upgrade, stops the worker, deploys the server again with the upgrade, then the worker."
         type: choice
         options: [routine, upgrade]
         required: false
@@ -83,8 +83,9 @@ jobs:
   deploy:
     needs: build-push
     runs-on: ubuntu-latest
-    # An upgrade deploy waits for the server's boot upgrade (70 min deadline).
-    timeout-minutes: 100
+    # An upgrade deploy waits for the server's boot upgrade (70 min deadline), after
+    # a first server deployment without it (15 min) and before the worker's (15 min).
+    timeout-minutes: 120
     # Deploys the prod services from the freshly-pushed :main image through the
     # Railway public API (.github/scripts/railway-deploy.sh). Twenty runs DB
     # migrations on server boot — this is where upstream migrations apply to
