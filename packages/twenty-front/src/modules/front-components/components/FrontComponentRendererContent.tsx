@@ -24,7 +24,6 @@ import { FeatureFlagKey } from '~/generated-metadata/graphql';
 
 type FrontComponentRendererContentProps = {
   frontComponent: ResolvedFrontComponent;
-  applicationAccessToken: string;
   sourcesPreload: FrontComponentSourcesPreload;
   commandMenuItemId?: string;
   selectedRecordIds?: string[];
@@ -40,7 +39,6 @@ type FrontComponentRendererContentProps = {
 
 export const FrontComponentRendererContent = ({
   frontComponent,
-  applicationAccessToken,
   sourcesPreload,
   commandMenuItemId,
   selectedRecordIds,
@@ -54,6 +52,7 @@ export const FrontComponentRendererContent = ({
   shouldPreventPageZoom,
 }: FrontComponentRendererContentProps) => {
   const {
+    applicationAccessToken,
     componentUrl,
     sdkClientUrls,
     sharedDependenciesUrl,

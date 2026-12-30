@@ -134,7 +134,6 @@ export const FrontComponentRenderer = ({
         <FrontComponentRendererContent
           key={frontComponentInstanceId}
           frontComponent={frontComponentFromFindOneQuery}
-          applicationAccessToken={frontComponentInitialApplicationAccessToken}
           sourcesPreload={frontComponentSourcesPreload}
           commandMenuItemId={commandMenuItemId}
           selectedRecordIds={selectedRecordIds}
