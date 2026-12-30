@@ -64,7 +64,6 @@ const send = async ({ path, token, query, variables, method = 'POST' }) => {
     method,
     headers: {
       'Content-Type': 'application/json',
-      Origin: ORIGIN,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     ...(query ? { body: JSON.stringify({ query, variables }) } : {}),
