@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { fetchFrontComponentSources } from 'twenty-front-component-renderer';
 import { isDefined } from 'twenty-shared/utils';
 
+import { useFrontComponentApplicationTokenPair } from '@/front-components/hooks/useFrontComponentApplicationTokenPair';
 import { useFrontComponentSourceUrls } from '@/front-components/hooks/useFrontComponentSourceUrls';
 import { frontComponentInitialApplicationAccessTokenComponentState } from '@/front-components/states/frontComponentInitialApplicationAccessTokenComponentState';
 import { frontComponentSourcesPreloadComponentState } from '@/front-components/states/frontComponentSourcesPreloadComponentState';
@@ -17,7 +18,11 @@ type FrontComponentSourcesPreloadEffectProps = {
 export const FrontComponentSourcesPreloadEffect = ({
   frontComponentFieldsNeededToStartLoading,
 }: FrontComponentSourcesPreloadEffectProps) => {
-  const { usesSdkClient } = frontComponentFieldsNeededToStartLoading;
+  const { applicationId, usesSdkClient } =
+    frontComponentFieldsNeededToStartLoading;
+
+  const { loadFrontComponentApplicationTokenPair } =
+    useFrontComponentApplicationTokenPair();
 
   const frontComponentInitialApplicationAccessToken =
     useAtomComponentStateValue(
@@ -43,13 +48,32 @@ export const FrontComponentSourcesPreloadEffect = ({
       return;
     }
 
-    const fetchSourcesOrUndefinedOnFailure = async () => {
+    let isCancelled = false;
+
+    // The sources change whenever the application is deployed, by when the
+    // token the page was opened with may have expired.
+    const loadValidApplicationAccessToken = async () => {
+      try {
+        const { applicationAccessToken } =
+          await loadFrontComponentApplicationTokenPair(applicationId);
+
+        return applicationAccessToken.token;
+      } catch (error) {
+        logError(error);
+
+        return frontComponentInitialApplicationAccessToken;
+      }
+    };
+
+    const fetchSourcesOrUndefinedOnFailure = async (
+      applicationAccessToken: string,
+    ) => {
       try {
         return await fetchFrontComponentSources({
           componentUrl,
           sdkClientUrls,
           sharedDependenciesUrl,
-          applicationAccessToken: frontComponentInitialApplicationAccessToken,
+          applicationAccessToken,
           shouldPrefetchSdkClientSources: usesSdkClient,
           shouldPrefetchSharedDependenciesSource: hasSharedDependencies,
         });
@@ -60,15 +84,33 @@ export const FrontComponentSourcesPreloadEffect = ({
       }
     };
 
-    setFrontComponentSourcesPreload({
-      componentUrl,
-      sdkClientUrls,
-      sharedDependenciesUrl,
-      shouldPrefetchSdkClientSources: usesSdkClient,
-      shouldPrefetchSharedDependenciesSource: hasSharedDependencies,
-      sourcesPromise: fetchSourcesOrUndefinedOnFailure(),
-    });
+    const preloadSources = async () => {
+      const applicationAccessToken = await loadValidApplicationAccessToken();
+
+      if (isCancelled) {
+        return;
+      }
+
+      setFrontComponentSourcesPreload({
+        applicationAccessToken,
+        componentUrl,
+        sdkClientUrls,
+        sharedDependenciesUrl,
+        shouldPrefetchSdkClientSources: usesSdkClient,
+        shouldPrefetchSharedDependenciesSource: hasSharedDependencies,
+        sourcesPromise: fetchSourcesOrUndefinedOnFailure(
+          applicationAccessToken,
+        ),
+      });
+    };
+
+    preloadSources();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [
+    applicationId,
     componentUrl,
     sdkClientUrls,
     sharedDependenciesUrl,
@@ -76,6 +118,7 @@ export const FrontComponentSourcesPreloadEffect = ({
     isSdkClientReady,
     usesSdkClient,
     hasSharedDependencies,
+    loadFrontComponentApplicationTokenPair,
     setFrontComponentSourcesPreload,
   ]);
 
