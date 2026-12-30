@@ -107,6 +107,10 @@ export class UpgradeAwareEntityMetadataAdapter implements OnModuleInit {
     this.applyCursorToMetadata();
   }
 
+  isUpgradeComplete(): boolean {
+    return this.currentCursor >= this.stepNameToIndex.size;
+  }
+
   isEntityAvailable(entityClass: Function): boolean {
     return this.availabilityByEntityClass.get(entityClass) ?? true;
   }

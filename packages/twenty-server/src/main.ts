@@ -28,6 +28,8 @@ import { TwentyConfigService } from 'src/engine/core-modules/twenty-config/twent
 import { configTransformers } from 'src/engine/core-modules/twenty-config/utils/config-transformers.util';
 import { UsageRecorderService } from 'src/engine/core-modules/usage/services/usage-recorder.service';
 import { applyCredentialedCors } from 'src/engine/core-modules/user-session/utils/apply-credentialed-cors.util';
+import { followUpgrade } from 'src/engine/twenty-orm/upgrade-aware/follow-upgrade.util';
+import { UpgradeAwareEntityMetadataAdapter } from 'src/engine/twenty-orm/upgrade-aware/upgrade-aware-entity-metadata.adapter';
 import { shouldCaptureException } from 'src/engine/utils/global-exception-handler.util';
 
 import { AppModule } from './app.module';
@@ -149,6 +151,8 @@ const bootstrap = async () => {
   }
 
   await app.listen(twentyConfigService.get('NODE_PORT'));
+
+  followUpgrade({ adapter: app.get(UpgradeAwareEntityMetadataAdapter) });
 };
 
 void bootstrap();
