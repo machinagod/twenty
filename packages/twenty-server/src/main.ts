@@ -152,7 +152,6 @@ const bootstrap = async () => {
 
   await app.listen(twentyConfigService.get('NODE_PORT'));
 
-  followUpgrade({ adapter: app.get(UpgradeAwareEntityMetadataAdapter) });
 };
 
 void bootstrap();
