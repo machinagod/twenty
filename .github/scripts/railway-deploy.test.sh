@@ -50,8 +50,17 @@ case "$query" in
     else
       echo '{"data":{"deploymentStop":true}}'
     fi ;;
+  *"serviceInstance(serviceId"*)
+    echo "startCommand $(jq -r '.serviceId' <<<"$variables")" >>"$STUB_DIR/calls"
+    jq -nc --rawfile command "$STUB_DIR/start-command" '{data: {serviceInstance: {startCommand: $command}}}' ;;
   *serviceInstanceUpdate*)
-    echo "serviceInstanceUpdate $(jq -r '.serviceId' <<<"$variables") $(jq -r '.input.healthcheckTimeout' <<<"$variables")" >>"$STUB_DIR/calls"
+    echo "serviceInstanceUpdate $(jq -r '.serviceId' <<<"$variables") $(jq -r '.input | to_entries[0] | "\(.key)=\(.value)"' <<<"$variables")" >>"$STUB_DIR/calls"
+    if [ -z "${STUB_IGNORE_RESTORE:-}" ] || [ "$(jq -r '.input.startCommand' <<<"$variables")" != "" ]; then
+      jq -j '.input.startCommand // empty' <<<"$variables" >"$STUB_DIR/new-start-command"
+      if jq -e '.input | has("startCommand")' <<<"$variables" >/dev/null; then
+        mv "$STUB_DIR/new-start-command" "$STUB_DIR/start-command"
+      fi
+    fi
     if [ -n "${STUB_UPDATE_ERROR:-}" ]; then
       echo '{"errors":[{"message":"Not Authorized"}]}'
     else
@@ -67,7 +76,10 @@ case "$query" in
     fi ;;
   *"deployment(id"*)
     deployment_id=$(jq -r '.id' <<<"$variables")
-    status=$(next_status "${deployment_id%%-*}")
+    case "$deployment_id" in
+      *-old) status=$(next_status old-server) ;;
+      *) status=$(next_status "${deployment_id%%-*}") ;;
+    esac
     echo "deployment $deployment_id $status" >>"$STUB_DIR/calls"
     echo "{\"data\":{\"deployment\":{\"status\":\"$status\"}}}" ;;
   *)
@@ -85,8 +97,10 @@ setup() {
   write_stub_curl
   printf 'SUCCESS\n' >"$STUB_DIR/server-statuses"
   printf 'SUCCESS\n' >"$STUB_DIR/worker-statuses"
+  printf 'REMOVED\n' >"$STUB_DIR/old-server-statuses"
+  : >"$STUB_DIR/start-command"
   : >"$STUB_DIR/calls"
-  unset STUB_DEPLOY_ERROR STUB_LIST_ERROR STUB_STOP_ERROR STUB_UPDATE_ERROR STUB_WORKER_NAME
+  unset STUB_IGNORE_RESTORE STUB_DEPLOY_ERROR STUB_LIST_ERROR STUB_STOP_ERROR STUB_UPDATE_ERROR STUB_WORKER_NAME
 }
 
 teardown() {
@@ -96,7 +110,8 @@ teardown() {
 run_deploy() {
   set +e
   PATH="$STUB_DIR/bin:$PATH" RAILWAY_TOKEN="${TEST_TOKEN-test-token}" \
-    POLL_INTERVAL_SECONDS=0 "$DEPLOY_SCRIPT" "$@" >"$STUB_DIR/output" 2>&1
+    POLL_INTERVAL_SECONDS=0 OLD_SERVER_DRAIN_SECONDS=0 \
+    OLD_SERVER_REMOVAL_DEADLINE_SECONDS="${REMOVAL_DEADLINE:-60}" "$DEPLOY_SCRIPT" "$@" >"$STUB_DIR/output" 2>&1
   EXIT_CODE=$?
   set -e
 }
@@ -139,106 +154,199 @@ it() {
   teardown
 }
 
-should_stop_worker_raise_healthcheck_and_restore_it_on_upgrade_success() {
-  printf 'DEPLOYING\nDEPLOYING\nSUCCESS\n' >"$STUB_DIR/server-statuses"
+# Everything up to the first server deployment, which skips the boot upgrade.
+FIRST_DEPLOYMENT="projectToken
+project
+deployments server-1
+deployments worker-1
+startCommand server-1
+serviceInstanceUpdate server-1 startCommand=node dist/main
+startCommand server-1
+serviceInstanceDeployV2 server-1"
+RESTORED_SETTINGS="serviceInstanceUpdate server-1 startCommand=
+startCommand server-1
+serviceInstanceUpdate server-1 healthcheckTimeout=300"
+SECOND_DEPLOYMENT="serviceInstanceUpdate server-1 startCommand=
+startCommand server-1
+deployment server-deployment-old REMOVED
+serviceInstanceUpdate server-1 healthcheckTimeout=3600
+deploymentStop worker-deployment-old
+serviceInstanceDeployV2 server-1"
+OFFLINE_DEPLOYMENT="projectToken
+project
+deployments server-1
+deployments worker-1
+serviceInstanceUpdate server-1 healthcheckTimeout=3600
+deploymentStop worker-deployment-old
+serviceInstanceDeployV2 server-1"
+
+should_replace_the_old_server_before_upgrading_the_database() {
+  printf 'DEPLOYING\nSUCCESS\nDEPLOYING\nSUCCESS\n' >"$STUB_DIR/server-statuses"
   run_deploy upgrade
   assert_exit_code upgrade-success 0 &&
-    assert_calls upgrade-success "projectToken
-project
-serviceInstanceUpdate server-1 3600
-deployments worker-1
-deploymentStop worker-deployment-old
-deployments server-1
-serviceInstanceDeployV2 server-1
-deploymentStop server-deployment-old
+    assert_calls upgrade-success "$FIRST_DEPLOYMENT
 deployment server-1-deployment DEPLOYING
+deployment server-1-deployment SUCCESS
+$SECOND_DEPLOYMENT
 deployment server-1-deployment DEPLOYING
 deployment server-1-deployment SUCCESS
 serviceInstanceDeployV2 worker-1
 deployment worker-1-deployment SUCCESS
-serviceInstanceUpdate server-1 300"
+$RESTORED_SETTINGS"
 }
 
-should_keep_worker_stopped_and_restore_healthcheck_when_upgrade_fails() {
+should_upgrade_nothing_when_the_new_version_does_not_start() {
   printf 'DEPLOYING\nFAILED\n' >"$STUB_DIR/server-statuses"
+  run_deploy upgrade
+  assert_exit_code upgrade-no-start 1 &&
+    assert_output_contains upgrade-no-start "the old server and worker keep running" &&
+    assert_calls upgrade-no-start "$FIRST_DEPLOYMENT
+deployment server-1-deployment DEPLOYING
+deployment server-1-deployment FAILED
+$RESTORED_SETTINGS"
+}
+
+should_upgrade_nothing_while_the_old_server_still_runs() {
+  printf 'SUCCESS\n' >"$STUB_DIR/old-server-statuses"
+  REMOVAL_DEADLINE=0 run_deploy upgrade
+  assert_exit_code upgrade-old-stays 1 &&
+    assert_output_contains upgrade-old-stays "the old server is still running" &&
+    assert_calls upgrade-old-stays "$FIRST_DEPLOYMENT
+deployment server-1-deployment SUCCESS
+serviceInstanceUpdate server-1 startCommand=
+startCommand server-1
+deployment server-deployment-old SUCCESS
+$RESTORED_SETTINGS"
+}
+
+should_wait_for_the_old_server_to_be_removed() {
+  printf 'SUCCESS\nREMOVING\nREMOVED\n' >"$STUB_DIR/old-server-statuses"
+  run_deploy upgrade
+  assert_exit_code upgrade-old-slow 0 &&
+    assert_calls upgrade-old-slow "$FIRST_DEPLOYMENT
+deployment server-1-deployment SUCCESS
+serviceInstanceUpdate server-1 startCommand=
+startCommand server-1
+deployment server-deployment-old SUCCESS
+deployment server-deployment-old REMOVING
+${SECOND_DEPLOYMENT#*startCommand server-1
+}
+deployment server-1-deployment SUCCESS
+serviceInstanceDeployV2 worker-1
+deployment worker-1-deployment SUCCESS
+$RESTORED_SETTINGS"
+}
+
+should_not_deploy_again_when_the_start_command_is_not_put_back() {
+  export STUB_IGNORE_RESTORE=1
+  run_deploy upgrade
+  assert_exit_code upgrade-no-restore 1 &&
+    assert_output_contains upgrade-no-restore 'start command is "node dist/main" instead of ""' &&
+    assert_calls upgrade-no-restore "$FIRST_DEPLOYMENT
+deployment server-1-deployment SUCCESS
+serviceInstanceUpdate server-1 startCommand=
+startCommand server-1
+$RESTORED_SETTINGS"
+}
+
+should_repair_a_start_command_left_by_an_earlier_run() {
+  printf 'node dist/main' >"$STUB_DIR/start-command"
+  run_deploy upgrade
+  assert_exit_code upgrade-leftover 0 &&
+    [ ! -s "$STUB_DIR/start-command" ]
+}
+
+should_keep_worker_stopped_and_restore_settings_when_the_upgrade_fails() {
+  printf 'SUCCESS\nDEPLOYING\nFAILED\n' >"$STUB_DIR/server-statuses"
   run_deploy upgrade
   assert_exit_code upgrade-failure 1 &&
     assert_output_contains upgrade-failure "the worker stays stopped" &&
-    assert_calls upgrade-failure "projectToken
-project
-serviceInstanceUpdate server-1 3600
-deployments worker-1
-deploymentStop worker-deployment-old
-deployments server-1
-serviceInstanceDeployV2 server-1
-deploymentStop server-deployment-old
+    assert_calls upgrade-failure "$FIRST_DEPLOYMENT
+deployment server-1-deployment SUCCESS
+$SECOND_DEPLOYMENT
 deployment server-1-deployment DEPLOYING
 deployment server-1-deployment FAILED
-serviceInstanceUpdate server-1 300"
+$RESTORED_SETTINGS"
 }
 
-should_restore_healthcheck_when_server_deploy_request_is_rejected() {
+should_restore_settings_when_the_server_deploy_request_is_rejected() {
   export STUB_DEPLOY_ERROR=server-1
   run_deploy upgrade
   assert_exit_code upgrade-deploy-rejected 1 &&
-    assert_calls upgrade-deploy-rejected "projectToken
-project
-serviceInstanceUpdate server-1 3600
-deployments worker-1
-deploymentStop worker-deployment-old
-deployments server-1
-serviceInstanceDeployV2 server-1
-serviceInstanceUpdate server-1 300"
+    assert_calls upgrade-deploy-rejected "$FIRST_DEPLOYMENT
+$RESTORED_SETTINGS"
 }
 
-should_fail_the_upgrade_when_the_old_server_cannot_be_stopped() {
-  export STUB_STOP_ERROR=server-deployment-old
+should_not_upgrade_when_the_worker_cannot_be_stopped() {
+  export STUB_STOP_ERROR=worker-deployment-old
   run_deploy upgrade
   assert_exit_code upgrade-stop-refused 1 &&
     assert_output_contains upgrade-stop-refused "Not Authorized" &&
-    assert_calls upgrade-stop-refused "projectToken
-project
-serviceInstanceUpdate server-1 3600
-deployments worker-1
+    assert_calls upgrade-stop-refused "$FIRST_DEPLOYMENT
+deployment server-1-deployment SUCCESS
+serviceInstanceUpdate server-1 startCommand=
+startCommand server-1
+deployment server-deployment-old REMOVED
+serviceInstanceUpdate server-1 healthcheckTimeout=3600
 deploymentStop worker-deployment-old
-deployments server-1
-serviceInstanceDeployV2 server-1
-deploymentStop server-deployment-old
-serviceInstanceUpdate server-1 300"
+$RESTORED_SETTINGS"
 }
 
-should_deploy_nothing_when_the_running_deployments_cannot_be_read() {
+should_change_nothing_when_the_running_deployments_cannot_be_read() {
   export STUB_LIST_ERROR=1
   run_deploy upgrade
   assert_exit_code upgrade-list-refused 1 &&
     assert_output_contains upgrade-list-refused "Not Authorized" &&
     assert_calls upgrade-list-refused "projectToken
 project
-serviceInstanceUpdate server-1 3600
-deployments worker-1
-serviceInstanceUpdate server-1 300"
+deployments server-1"
 }
 
-should_change_nothing_when_the_healthcheck_update_is_refused() {
+should_deploy_nothing_when_the_settings_update_is_refused() {
   export STUB_UPDATE_ERROR=1
   run_deploy upgrade
   assert_exit_code upgrade-update-refused 1 &&
     assert_output_contains upgrade-update-refused "Not Authorized" &&
-    assert_calls upgrade-update-refused "projectToken
-project
-serviceInstanceUpdate server-1 3600"
+    ! grep -q serviceInstanceDeployV2 "$STUB_DIR/calls"
 }
 
 should_time_out_a_server_deployment_that_never_settles() {
-  printf 'DEPLOYING\n' >"$STUB_DIR/server-statuses"
-  set +e
-  PATH="$STUB_DIR/bin:$PATH" RAILWAY_TOKEN=test-token POLL_INTERVAL_SECONDS=0 \
-    SERVER_DEPLOY_DEADLINE_SECONDS=0 "$DEPLOY_SCRIPT" upgrade >"$STUB_DIR/output" 2>&1
-  EXIT_CODE=$?
-  set -e
+  printf 'SUCCESS\nDEPLOYING\n' >"$STUB_DIR/server-statuses"
+  SERVER_DEPLOY_DEADLINE_SECONDS=0 run_deploy upgrade
   assert_exit_code upgrade-timeout 1 &&
     assert_output_contains upgrade-timeout "server-1-deployment: TIMEOUT" &&
     assert_output_contains upgrade-timeout "health-check timeout set to 300s"
+}
+
+should_stop_the_old_server_during_an_offline_upgrade() {
+  printf 'DEPLOYING\nSUCCESS\n' >"$STUB_DIR/server-statuses"
+  run_deploy upgrade-offline
+  assert_exit_code offline-success 0 &&
+    assert_calls offline-success "$OFFLINE_DEPLOYMENT
+deploymentStop server-deployment-old
+deployment server-1-deployment DEPLOYING
+deployment server-1-deployment SUCCESS
+serviceInstanceDeployV2 worker-1
+deployment worker-1-deployment SUCCESS
+serviceInstanceUpdate server-1 healthcheckTimeout=300"
+}
+
+should_fail_the_offline_upgrade_when_the_old_server_cannot_be_stopped() {
+  export STUB_STOP_ERROR=server-deployment-old
+  run_deploy upgrade-offline
+  assert_exit_code offline-stop-refused 1 &&
+    assert_output_contains offline-stop-refused "Not Authorized" &&
+    assert_calls offline-stop-refused "$OFFLINE_DEPLOYMENT
+deploymentStop server-deployment-old
+serviceInstanceUpdate server-1 healthcheckTimeout=300"
+}
+
+should_keep_the_old_server_when_the_offline_deploy_is_rejected() {
+  export STUB_DEPLOY_ERROR=server-1
+  run_deploy upgrade-offline
+  assert_exit_code offline-rejected 1 &&
+    assert_calls offline-rejected "$OFFLINE_DEPLOYMENT
+serviceInstanceUpdate server-1 healthcheckTimeout=300"
 }
 
 should_deploy_server_then_worker_without_touching_settings_on_routine() {
@@ -283,13 +391,21 @@ should_require_a_token() {
     assert_calls missing-token ""
 }
 
-it "upgrade: stops worker and old server, raises then restores health check" should_stop_worker_raise_healthcheck_and_restore_it_on_upgrade_success
-it "upgrade: failed server keeps worker stopped" should_keep_worker_stopped_and_restore_healthcheck_when_upgrade_fails
-it "upgrade: rejected deploy request still restores health check" should_restore_healthcheck_when_server_deploy_request_is_rejected
-it "upgrade: old server that cannot be stopped fails the deploy" should_fail_the_upgrade_when_the_old_server_cannot_be_stopped
-it "upgrade: unreadable running deployments deploy nothing" should_deploy_nothing_when_the_running_deployments_cannot_be_read
-it "upgrade: refused health-check update changes nothing" should_change_nothing_when_the_healthcheck_update_is_refused
+it "upgrade: replaces the old server, then upgrades the database" should_replace_the_old_server_before_upgrading_the_database
+it "upgrade: new version that does not start upgrades nothing" should_upgrade_nothing_when_the_new_version_does_not_start
+it "upgrade: old server that stays upgrades nothing" should_upgrade_nothing_while_the_old_server_still_runs
+it "upgrade: waits for the old server to be removed" should_wait_for_the_old_server_to_be_removed
+it "upgrade: start command that is not put back stops the deploy" should_not_deploy_again_when_the_start_command_is_not_put_back
+it "upgrade: start command left by an earlier run is repaired" should_repair_a_start_command_left_by_an_earlier_run
+it "upgrade: failed upgrade keeps worker stopped" should_keep_worker_stopped_and_restore_settings_when_the_upgrade_fails
+it "upgrade: rejected deploy request still restores the settings" should_restore_settings_when_the_server_deploy_request_is_rejected
+it "upgrade: worker that cannot be stopped upgrades nothing" should_not_upgrade_when_the_worker_cannot_be_stopped
+it "upgrade: unreadable running deployments change nothing" should_change_nothing_when_the_running_deployments_cannot_be_read
+it "upgrade: refused settings update deploys nothing" should_deploy_nothing_when_the_settings_update_is_refused
 it "upgrade: unsettled server deployment times out" should_time_out_a_server_deployment_that_never_settles
+it "upgrade-offline: stops the old server and worker" should_stop_the_old_server_during_an_offline_upgrade
+it "upgrade-offline: old server that cannot be stopped fails the deploy" should_fail_the_offline_upgrade_when_the_old_server_cannot_be_stopped
+it "upgrade-offline: rejected deploy request keeps the old server" should_keep_the_old_server_when_the_offline_deploy_is_rejected
 it "routine: deploys server then worker" should_deploy_server_then_worker_without_touching_settings_on_routine
 it "routine: failed server skips worker" should_not_deploy_the_worker_when_routine_server_deploy_fails
 it "fails on a missing service" should_fail_when_a_service_is_missing
