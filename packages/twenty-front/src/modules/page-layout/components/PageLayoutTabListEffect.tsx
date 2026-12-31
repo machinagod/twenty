@@ -1,3 +1,4 @@
+import { provisionalActiveTabIdComponentState } from '@/page-layout/states/provisionalActiveTabIdComponentState';
 import { type PageLayoutTab } from '@/page-layout/types/PageLayoutTab';
 import { getPageLayoutTabListInitialActiveTabId } from '@/page-layout/utils/getPageLayoutTabListInitialActiveTabId';
 import { useWorkspaceSurface } from '@/ui/layout/hooks/useWorkspaceSurface';
@@ -7,7 +8,7 @@ import { parseTabRouteHash } from '@/ui/layout/tab-list/utils/parseTabRouteHash'
 import { useIsMobile } from 'twenty-ui/utilities';
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { useStore } from 'jotai';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { isDefined } from 'twenty-shared/utils';
 
@@ -63,35 +64,31 @@ export const PageLayoutTabListEffect = ({
   const nextActiveTabId = isTabChosenByUrl ? routeTabId : initialActiveTabId;
   const isActiveTabInTabs = tabs.some((tab) => tab.id === activeTabId);
 
-  // Tabs whose rule reads the record only show up once it has loaded, so the
-  // tab picked before that is provisional unless the person chose it.
-  const provisionalTabRef = useRef<{
-    componentInstanceId: string;
-    tabId: string | null;
-  } | null>(null);
-
   useEffect(() => {
     const activeTabIdAtom = activeTabIdComponentState.atomFamily({
       instanceId: componentInstanceId,
     });
+    const provisionalActiveTabIdAtom =
+      provisionalActiveTabIdComponentState.atomFamily({
+        instanceId: componentInstanceId,
+      });
     const currentActiveTabId = store.get(activeTabIdAtom);
     let tabIdToActivate = nextActiveTabId;
 
+    // Tabs whose rule reads the record only show up once it has loaded, so the
+    // tab picked before that is provisional unless the person chose it.
     if (isTargetRecordLoading) {
       if (!isActiveTabInTabs && !isTabChosenByUrl) {
-        provisionalTabRef.current = {
-          componentInstanceId,
-          tabId: nextActiveTabId,
-        };
+        store.set(provisionalActiveTabIdAtom, nextActiveTabId);
       }
     } else {
-      const provisionalTab = provisionalTabRef.current;
-      provisionalTabRef.current = null;
+      const provisionalActiveTabId = store.get(provisionalActiveTabIdAtom);
+      store.set(provisionalActiveTabIdAtom, null);
 
       if (
         !isTabChosenByUrl &&
-        provisionalTab?.componentInstanceId === componentInstanceId &&
-        provisionalTab.tabId === currentActiveTabId
+        isDefined(provisionalActiveTabId) &&
+        provisionalActiveTabId === currentActiveTabId
       ) {
         tabIdToActivate = openingTabId;
       }

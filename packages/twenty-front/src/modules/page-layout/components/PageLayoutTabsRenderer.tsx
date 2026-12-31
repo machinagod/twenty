@@ -172,7 +172,7 @@ export const PageLayoutTabsRenderer = () => {
 
   const activeTabId = useAtomComponentStateValue(activeTabIdComponentState);
 
-  const targetRecord = useAtomFamilyStateValue(
+  const recordStore = useAtomFamilyStateValue(
     recordStoreFamilyState,
     targetRecordIdentifier?.id ?? '',
   );
@@ -297,7 +297,7 @@ export const PageLayoutTabsRenderer = () => {
               <PageLayoutTabListEffect
                 isInEditMode={isPageLayoutInEditMode}
                 isTargetRecordLoading={
-                  isDefined(targetRecordIdentifier) && !isDefined(targetRecord)
+                  isDefined(targetRecordIdentifier) && !isDefined(recordStore)
                 }
                 tabs={sortedTabs}
                 componentInstanceId={tabListInstanceId}
