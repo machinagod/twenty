@@ -1,3 +1,4 @@
+import { provisionalActiveTabIdComponentState } from '@/page-layout/states/provisionalActiveTabIdComponentState';
 import { type PageLayoutTab } from '@/page-layout/types/PageLayoutTab';
 import { getPageLayoutTabListInitialActiveTabId } from '@/page-layout/utils/getPageLayoutTabListInitialActiveTabId';
 import { useWorkspaceSurface } from '@/ui/layout/hooks/useWorkspaceSurface';
@@ -17,12 +18,14 @@ type PageLayoutTabListEffectProps = Pick<
 > & {
   tabs: PageLayoutTab[];
   isInEditMode: boolean;
+  isTargetRecordLoading?: boolean;
   defaultTabToFocusOnMobileAndSidePanelId?: string;
 };
 
 export const PageLayoutTabListEffect = ({
   tabs,
   isInEditMode,
+  isTargetRecordLoading = false,
   onChangeTab,
   componentInstanceId,
   defaultTabToFocusOnMobileAndSidePanelId,
@@ -39,33 +42,74 @@ export const PageLayoutTabListEffect = ({
   const { hash, search, state } = useLocation();
   const navigate = useNavigate();
 
-  const initialActiveTabId = getPageLayoutTabListInitialActiveTabId({
-    activeTabId,
+  const initialTabParams = {
     tabs,
     defaultTabToFocusOnMobileAndSidePanelId,
     isMobile,
     isInSidePanel,
+  };
+  const initialActiveTabId = getPageLayoutTabListInitialActiveTabId({
+    ...initialTabParams,
+    activeTabId,
+  });
+  const openingTabId = getPageLayoutTabListInitialActiveTabId({
+    ...initialTabParams,
+    activeTabId: null,
   });
 
   const shouldSyncWithUrl = !isInEditMode && workspaceSurface.ownsRouteLocation;
   const { tabId: routeTabId } = parseTabRouteHash(hash);
-  const nextActiveTabId =
-    shouldSyncWithUrl && tabs.some((tab) => tab.id === routeTabId)
-      ? routeTabId
-      : initialActiveTabId;
+  const isTabChosenByUrl =
+    shouldSyncWithUrl && tabs.some((tab) => tab.id === routeTabId);
+  const nextActiveTabId = isTabChosenByUrl ? routeTabId : initialActiveTabId;
+  const isActiveTabInTabs = tabs.some((tab) => tab.id === activeTabId);
 
   useEffect(() => {
     const activeTabIdAtom = activeTabIdComponentState.atomFamily({
       instanceId: componentInstanceId,
     });
+    const provisionalActiveTabIdAtom =
+      provisionalActiveTabIdComponentState.atomFamily({
+        instanceId: componentInstanceId,
+      });
+    const currentActiveTabId = store.get(activeTabIdAtom);
+    let tabIdToActivate = nextActiveTabId;
 
-    if (store.get(activeTabIdAtom) === nextActiveTabId) {
+    // Tabs whose rule reads the record only show up once it has loaded, so the
+    // tab picked before that is provisional unless the person chose it.
+    if (isTargetRecordLoading) {
+      if (!isActiveTabInTabs && !isTabChosenByUrl) {
+        store.set(provisionalActiveTabIdAtom, nextActiveTabId);
+      }
+    } else {
+      const provisionalActiveTabId = store.get(provisionalActiveTabIdAtom);
+      store.set(provisionalActiveTabIdAtom, null);
+
+      if (
+        !isTabChosenByUrl &&
+        isDefined(provisionalActiveTabId) &&
+        provisionalActiveTabId === currentActiveTabId
+      ) {
+        tabIdToActivate = openingTabId;
+      }
+    }
+
+    if (currentActiveTabId === tabIdToActivate) {
       return;
     }
 
-    store.set(activeTabIdAtom, nextActiveTabId);
-    onChangeTab?.(nextActiveTabId ?? '');
-  }, [componentInstanceId, nextActiveTabId, onChangeTab, store]);
+    store.set(activeTabIdAtom, tabIdToActivate);
+    onChangeTab?.(tabIdToActivate ?? '');
+  }, [
+    componentInstanceId,
+    isActiveTabInTabs,
+    isTabChosenByUrl,
+    isTargetRecordLoading,
+    nextActiveTabId,
+    onChangeTab,
+    openingTabId,
+    store,
+  ]);
 
   useEffect(() => {
     // Cancelling customization can re-pin the active tab; replace its stale hash
