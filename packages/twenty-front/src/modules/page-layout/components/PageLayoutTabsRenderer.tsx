@@ -2,6 +2,7 @@ import { DashboardFiltersBar } from '@/page-layout/dashboard-filters/components/
 import { useIsDashboardFilteringEnabled } from '@/page-layout/dashboard-filters/hooks/useIsDashboardFilteringEnabled';
 import { TabListRoot } from '@/ui/layout/tab-list/components/TabListRoot';
 import { Tabs } from 'twenty-ui/primitives/navigation';
+import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
 import { PageLayoutWidgetDndProvider } from '@/page-layout/components/dnd/PageLayoutWidgetDndProvider';
 import { PageLayoutLeftPanel } from '@/page-layout/components/PageLayoutLeftPanel';
 import { PageLayoutPrerenderedTabIdsResetEffect } from '@/page-layout/components/PageLayoutPrerenderedTabIdsResetEffect';
@@ -31,6 +32,7 @@ import { useIsMobile } from 'twenty-ui/utilities';
 import { ScrollWrapper } from '@/ui/utilities/scroll/components/ScrollWrapper';
 import { useAtomComponentSelectorValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentSelectorValue';
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
+import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
 import { styled } from '@linaria/react';
 import { isDefined } from 'twenty-shared/utils';
 import { MOBILE_VIEWPORT, themeCssVariables } from 'twenty-ui/theme';
@@ -170,6 +172,11 @@ export const PageLayoutTabsRenderer = () => {
 
   const activeTabId = useAtomComponentStateValue(activeTabIdComponentState);
 
+  const targetRecord = useAtomFamilyStateValue(
+    recordStoreFamilyState,
+    targetRecordIdentifier?.id ?? '',
+  );
+
   const scrollWrapperInstanceId = useWorkspaceSurfaceScopedComponentInstanceId(
     getScrollWrapperInstanceIdFromPageLayoutAndRecord({
       pageLayoutId: currentPageLayout.id,
@@ -289,6 +296,9 @@ export const PageLayoutTabsRenderer = () => {
             <StyledTabsAndDashboardContainer>
               <PageLayoutTabListEffect
                 isInEditMode={isPageLayoutInEditMode}
+                isTargetRecordLoading={
+                  isDefined(targetRecordIdentifier) && !isDefined(targetRecord)
+                }
                 tabs={sortedTabs}
                 componentInstanceId={tabListInstanceId}
                 defaultTabToFocusOnMobileAndSidePanelId={
